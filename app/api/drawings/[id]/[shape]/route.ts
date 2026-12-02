@@ -1,4 +1,4 @@
-// app/api/drawings/[id]/[shape]/route.ts  →  yoursite/api/drawings/7/pear
+// app/api/drawings/[id]/[shape]/route.ts  (folder renamed from "drawing" so it matches the saved links)  →  yoursite/api/drawings/7/pear
 // Sends a drawing that was uploaded from the admin.
 import { sql } from "@/lib/db";
 

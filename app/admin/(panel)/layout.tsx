@@ -3,18 +3,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import AdminNav from "@/components/admin/AdminNav";
 import { requireAdmin } from "@/lib/auth";
+import { sql } from "@/lib/db";
 import { signOutAction, signOutEverywhereAction } from "@/app/admin/actions";
 
 export const metadata: Metadata = {
   title: "Admin",
   robots: { index: false, follow: false },
 };
-
-const nav = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/items", label: "Items" },
-];
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -26,32 +23,38 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 
 async function Guard({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin(); // not signed in → sent to Sign in
+  const [row] = await sql()`select count(*)::int as n from messages where status = 'new'`;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:grid-cols-[200px_1fr]">
-      <aside className="grid h-fit gap-4 rounded-2xl bg-white p-4">
-        <p className="text-sm">Signed in as<br /><b className="break-all">{admin.email}</b></p>
-        <nav aria-label="Admin">
-          <ul className="grid gap-1">
-            {nav.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href} className="block rounded-lg px-3 py-2 font-medium hover:bg-wall">
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <form action={signOutAction}>
-          <button className="min-h-11 w-full rounded-full border-[1.5px] border-ink px-4 font-semibold">Sign out</button>
-        </form>
-        <form action={signOutEverywhereAction}>
-          <button className="min-h-11 w-full rounded-full px-4 text-sm font-semibold text-brick-text underline">
-            Sign out everywhere
-          </button>
-        </form>
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 md:px-6 py-8 md:grid-cols-[230px_1fr] items-start">
+      <aside className="grid gap-5 rounded-3xl bg-ink p-4 text-white md:sticky md:top-6">
+        <div className="flex items-center gap-3 px-2 pt-1">
+          <img src="/logo/logo-icon.svg" alt="" className="h-9 w-9 rounded-lg bg-wall p-0.5" />
+          <div className="min-w-0">
+            <p className="font-heading font-extrabold leading-tight">Admin</p>
+            <p className="truncate text-xs text-wall" title={admin.email}>{admin.email}</p>
+          </div>
+        </div>
+
+        <AdminNav newMessages={row.n} />
+
+        <div className="grid gap-2 border-t border-white/15 pt-4">
+          <Link href="/" className="flex items-center min-h-11 rounded-xl px-3 text-sm text-wall hover:bg-white/10">
+            ← View the site
+          </Link>
+          <form action={signOutAction}>
+            <button className="min-h-11 w-full rounded-full border-[1.5px] border-wall px-4 text-sm font-semibold hover:bg-white hover:text-ink transition-colors">
+              Sign out
+            </button>
+          </form>
+          <form action={signOutEverywhereAction}>
+            <button className="min-h-11 w-full rounded-full px-4 text-xs font-semibold text-mustard-soft underline underline-offset-4">
+              Sign out everywhere
+            </button>
+          </form>
+        </div>
       </aside>
-      <section>{children}</section>
+      <section className="min-w-0">{children}</section>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client"; // the studio reacts to taps, so it runs in the browser
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Disclosure from "@/components/Disclosure";
-import type { BodyShape, StudioItem } from "@/lib/studio";
+import type { BodyShape, Look, StudioItem } from "@/lib/studio";
 
 // Bottom to top, same order as the layer frames in your Figma model
 const LAYER_ORDER = [
@@ -17,10 +18,39 @@ const SHAPES: { value: BodyShape; label: string }[] = [
 
 const HAIRS = ["long", "bob", "bun", "curly", "ponytail", "pixie"];
 
-export default function StudioClient({ items }: { items: StudioItem[] }) {
-  const [shape, setShape] = useState<BodyShape>("hourglass");
-  const [hair, setHair] = useState("long");
-  const [wearing, setWearing] = useState<Record<string, number>>({}); // slot → item id
+// Your 6 Figma skin styles, lightest to deepest. The drawings use tone 3.
+const TONES = ["#F6D9C6", "#EDC3A2", "#D9A27C", "#B97F58", "#8C5A3C", "#5C3A27"];
+const DRAWN_TONE = "#D9A27C";
+
+type Props = { items: StudioItem[]; looks: Look[] };
+
+export default function StudioClient({ items, looks }: Props) {
+  const params = useSearchParams(); // reads ?shape=pear&hair=bob… from a shared link
+
+  const [shape, setShape] = useState<BodyShape>(params.get("shape") === "pear" ? "pear" : "hourglass");
+  const [hair, setHair] = useState(HAIRS.includes(params.get("hair") ?? "") ? params.get("hair")! : "long");
+  const [tone, setTone] = useState(() => {
+    const n = Number(params.get("tone"));
+    return n >= 1 && n <= TONES.length ? n - 1 : 2;
+  });
+  const [wearing, setWearing] = useState<Record<string, number>>(() =>
+    wearingFromIds(items, (params.get("items") ?? "").split(",").map(Number))
+  );
+  const [copied, setCopied] = useState(false);
+
+  const modelSrc = useToneModel(shape, TONES[tone]);
+
+  // Keep the address bar in step, so the link always opens this exact look
+  useEffect(() => {
+    const query = new URLSearchParams({
+      shape,
+      hair,
+      tone: String(tone + 1),
+      items: Object.values(wearing).join(","),
+    });
+    window.history.replaceState(null, "", `?${query}`);
+    setCopied(false);
+  }, [shape, hair, tone, wearing]);
 
   // Tap once to wear. Tap again to take off. A new top replaces the old top.
   function toggle(item: StudioItem) {
@@ -30,6 +60,11 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
       else next[item.slot] = item.id;
       return next;
     });
+  }
+
+  async function copyLink() {
+    await navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
   }
 
   const available = items.filter((item) => item.drawings[shape]); // has a drawing for this shape
@@ -48,7 +83,7 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
           aria-label={`Model wearing ${wornNames || "the base outfit"}`}
         >
           <Layer src={`/studio/hair-back-${hair}.svg`} />
-          <Layer src={`/studio/model-${shape}.svg`} />
+          <Layer src={modelSrc} />
           {worn.map((item) => (
             <Layer key={item.id} src={item.drawings[shape]!} />
           ))}
@@ -57,11 +92,35 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
       </div>
 
       <div className="grid content-start gap-6 rounded-3xl bg-white p-5">
+        {looks.length > 0 && (
+          <ChipGroup label="Ready-made looks">
+            {looks.map((look) => (
+              <Chip key={look.id} on={false} onClick={() => setWearing(wearingFromIds(items, look.item_ids))}>
+                {look.title}
+              </Chip>
+            ))}
+          </ChipGroup>
+        )}
+
         <ChipGroup label="Body shape">
           {SHAPES.map((s) => (
             <Chip key={s.value} on={shape === s.value} onClick={() => setShape(s.value)}>
               {s.label}
             </Chip>
+          ))}
+        </ChipGroup>
+
+        <ChipGroup label="Skin tone">
+          {TONES.map((hex, i) => (
+            <button
+              key={hex}
+              type="button"
+              aria-pressed={tone === i}
+              aria-label={`Skin tone ${i + 1} of ${TONES.length}`}
+              onClick={() => setTone(i)}
+              className={`h-11 w-11 rounded-full border-[3px] ${tone === i ? "border-ink" : "border-white"}`}
+              style={{ backgroundColor: hex }}
+            />
           ))}
         </ChipGroup>
 
@@ -74,7 +133,17 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
         </ChipGroup>
 
         <div className="grid gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide">Items</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide">Items</h2>
+            <button
+              type="button"
+              onClick={() => setWearing({})}
+              disabled={worn.length === 0}
+              className="min-h-11 rounded-full px-3 text-sm font-semibold text-eucalyptus underline disabled:text-floor disabled:no-underline"
+            >
+              Clear all
+            </button>
+          </div>
           {available.length === 0 ? (
             <p className="text-sm">No items yet. Check back soon.</p>
           ) : (
@@ -101,7 +170,15 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
         </div>
 
         <div className="grid gap-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wide">Your look</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wide">Your look</h2>
+            {worn.length > 0 && (
+              <button type="button" onClick={copyLink} className="min-h-11 rounded-full px-3 text-sm font-semibold text-eucalyptus underline">
+                Copy link to this look
+              </button>
+            )}
+          </div>
+          <p role="status" className="text-sm">{copied ? "Link copied. Paste it anywhere to share this look." : ""}</p>
           {worn.length === 0 ? (
             <p className="text-sm">Tap items to build a look.</p>
           ) : (
@@ -132,6 +209,45 @@ export default function StudioClient({ items }: { items: StudioItem[] }) {
       </div>
     </div>
   );
+}
+
+// Turns a list of item ids into "what she wears in each slot" (one item per slot)
+function wearingFromIds(items: StudioItem[], ids: number[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const id of ids) {
+    const item = items.find((i) => i.id === id);
+    if (item) result[item.slot] = item.id;
+  }
+  return result;
+}
+
+// Loads the model drawing and repaints her skin in the chosen tone
+function useToneModel(shape: BodyShape, toneHex: string): string {
+  const original = `/studio/model-${shape}.svg`;
+  const [src, setSrc] = useState(original);
+
+  useEffect(() => {
+    if (toneHex === DRAWN_TONE) {
+      setSrc(original);
+      return;
+    }
+    let url = "";
+    let cancelled = false;
+    fetch(original)
+      .then((res) => res.text())
+      .then((svg) => {
+        if (cancelled) return;
+        const repainted = svg.replaceAll(DRAWN_TONE, toneHex).replaceAll(DRAWN_TONE.toLowerCase(), toneHex);
+        url = URL.createObjectURL(new Blob([repainted], { type: "image/svg+xml" }));
+        setSrc(url);
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [original, toneHex]);
+
+  return src;
 }
 
 function Layer({ src }: { src: string }) {

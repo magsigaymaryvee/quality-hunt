@@ -2,10 +2,7 @@
 // The admin's database questions about items.
 import { sql } from "@/lib/db";
 
-export const SLOTS = [
-  "top", "bottom", "outerwear", "shoes", "bag", "belt",
-  "necklace", "scarf", "wrist", "earrings", "eyewear", "hat",
-] as const;
+export { SLOTS } from "@/lib/slots"; // lives in its own file so the browser-side form can use it
 
 export type AdminItem = {
   id: number;
@@ -14,6 +11,7 @@ export type AdminItem = {
   amazon_url: string;
   why_it_works: string;
   price_range: string;
+  image_url: string | null;
   status: "draft" | "published";
   publish_at: string | Date | null;
   drawings: number;

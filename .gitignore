@@ -13,3 +13,8 @@ next-env.d.ts
 !.env.example
 .DS_Store
 Thumbs.db
+# backup village run log
+scripts/village/last-run.log
+
+# TypeScript build cache
+*.tsbuildinfo

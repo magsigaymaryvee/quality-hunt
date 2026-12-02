@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { saveItem, type ItemFormState } from "@/app/admin/item-actions";
 import type { AdminItem } from "@/lib/items";
-import { SLOTS } from "@/lib/items";
+import { SLOTS } from "@/lib/slots";
+import ImageUrlField from "@/components/ImageUrlField";
+import { STUDIO_OPEN } from "@/lib/features";
 
 const start: ItemFormState = { errors: {}, message: "" };
 
@@ -26,6 +28,7 @@ export default function ItemForm({ item }: { item?: AdminItem }) {
     price_range: item?.price_range ?? "",
     status: item?.status ?? "draft",
     publish_at: item?.publish_at ? new Date(item.publish_at).toISOString() : "",
+    image_url: item?.image_url ?? "",
   };
 
   return (
@@ -49,7 +52,7 @@ function FormBody({ v, e, message, formAction, pending, itemId }: BodyProps) {
   const item = itemId ? { id: itemId } : undefined;
 
   return (
-    <form action={formAction} className="grid gap-5 rounded-2xl bg-white p-5">
+    <form action={formAction} className="grid gap-5 rounded-3xl bg-white p-5 md:p-7">
       {item && <input type="hidden" name="id" value={item.id} />}
 
       <Field label="Item name" name="name" error={e.name}>
@@ -65,8 +68,19 @@ function FormBody({ v, e, message, formAction, pending, itemId }: BodyProps) {
       </Field>
 
       <Field label="Amazon link (from SiteStripe)" name="amazon_url" error={e.amazon_url}>
-        <input id="amazon_url" name="amazon_url" defaultValue={v.amazon_url} placeholder="https://amzn.to/…" className={inputClass} />
+        <input id="amazon_url" name="amazon_url" defaultValue={v.amazon_url} placeholder="https://link.amazon/…" className={inputClass} />
       </Field>
+
+      <ImageUrlField
+        name="image_url"
+        label="Product photo (optional)"
+        hint="On the Amazon page, right-click the main photo → Copy image address, then paste it here."
+        defaultValue={v.image_url ?? ""}
+        error={e.image_url}
+        allowUpload
+        shape="square"
+        saveWhat="item"
+      />
 
       <Field label="Why it works (one sentence)" name="why_it_works" error={e.why_it_works}>
         <textarea id="why_it_works" name="why_it_works" defaultValue={v.why_it_works} rows={2} className={`${inputClass} py-3`} />
@@ -76,8 +90,8 @@ function FormBody({ v, e, message, formAction, pending, itemId }: BodyProps) {
         <input id="price_range" name="price_range" defaultValue={v.price_range} placeholder="$20–30" className={inputClass} />
       </Field>
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-semibold">Status</legend>
+      <fieldset className="grid gap-2 rounded-2xl bg-background p-4">
+        <legend className="float-left mb-1 text-sm font-semibold">Status</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="status" value="draft" defaultChecked={v.status !== "published"} /> Draft (only you can see it)
         </label>
@@ -92,24 +106,29 @@ function FormBody({ v, e, message, formAction, pending, itemId }: BodyProps) {
       {/* The server runs in a different time zone, so send the exact moment */}
       <input type="hidden" name="publish_at" value={localDate ? new Date(localDate).toISOString() : ""} />
 
-      <Field label={`Hourglass drawing (SVG)${item ? " — leave empty to keep the current one" : ""}`} name="drawing_hourglass" error={e.drawing_hourglass}>
-        <input id="drawing_hourglass" name="drawing_hourglass" type="file" accept=".svg,image/svg+xml" />
-      </Field>
-      <Field label={`Pear drawing (SVG)${item ? " — leave empty to keep the current one" : ""}`} name="drawing_pear" error={e.drawing_pear}>
-        <input id="drawing_pear" name="drawing_pear" type="file" accept=".svg,image/svg+xml" />
-      </Field>
+      {/* Style Studio drawings: only asked for while the Style Studio is open (lib/features.ts) */}
+      {STUDIO_OPEN && (
+        <>
+          <Field label={`Hourglass drawing (SVG)${item ? " — leave empty to keep the current one" : ""}`} name="drawing_hourglass" error={e.drawing_hourglass}>
+            <input id="drawing_hourglass" name="drawing_hourglass" type="file" accept=".svg,image/svg+xml" />
+          </Field>
+          <Field label={`Pear drawing (SVG)${item ? " — leave empty to keep the current one" : ""}`} name="drawing_pear" error={e.drawing_pear}>
+            <input id="drawing_pear" name="drawing_pear" type="file" accept=".svg,image/svg+xml" />
+          </Field>
+        </>
+      )}
 
       {message && <p role="alert" className="font-semibold text-brick-text">{message}</p>}
 
       <button type="submit" disabled={pending}
-        className="min-h-11 rounded-full bg-eucalyptus px-5 font-semibold text-white hover:bg-ink disabled:opacity-60">
+        className="min-h-12 justify-self-start rounded-full bg-eucalyptus px-8 font-semibold text-white hover:bg-ink disabled:opacity-60 transition-colors">
         {pending ? "Saving…" : "Save item"}
       </button>
     </form>
   );
 }
 
-const inputClass = "min-h-12 w-full rounded-xl border-[1.5px] border-floor bg-background px-4";
+const inputClass = "min-h-12 w-full rounded-xl border-[1.5px] border-floor bg-background px-4 focus:border-eucalyptus focus:bg-white";
 
 function Field({ label, name, error, children }: { label: string; name: string; error?: string; children: React.ReactNode }) {
   return (
