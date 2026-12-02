@@ -2,17 +2,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import AdminHeader from "@/components/admin/AdminHeader";
+import StatusPill from "@/components/admin/StatusPill";
 import { itemStatusLabel, listItems } from "@/lib/items";
 
 export default function ItemsPage() {
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[32px] font-extrabold">Items</h1>
-        <Link href="/admin/items/new" className="inline-flex min-h-11 items-center rounded-full bg-eucalyptus px-5 font-semibold text-white hover:bg-ink">
-          Add item
-        </Link>
-      </div>
+      <AdminHeader eyebrow="Amazon finds" title="Items" action={{ href: "/admin/items/new", label: "Add item" }} />
       <Suspense fallback={<p>Loading…</p>}>
         <ItemTable />
       </Suspense>
@@ -23,12 +20,12 @@ export default function ItemsPage() {
 async function ItemTable() {
   await requireAdmin();
   const items = await listItems();
-  if (items.length === 0) return <p>No items yet.</p>;
+  if (items.length === 0) return <p className="rounded-3xl bg-white p-6">No items yet. Add your first find!</p>;
 
   return (
-    <div className="overflow-x-auto rounded-2xl bg-white">
+    <div className="overflow-x-auto rounded-3xl bg-white p-2">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-floor">
+        <thead className="border-b border-floor text-xs uppercase tracking-wider text-ink/70">
           <tr>
             <th className="p-3">Name</th>
             <th className="p-3">Slot</th>
@@ -39,11 +36,11 @@ async function ItemTable() {
         </thead>
         <tbody>
           {items.map((item) => (
-            <tr key={item.id} className="border-b border-dashed border-floor last:border-0">
-              <td className="p-3 font-semibold">{item.name}</td>
-              <td className="p-3">{item.slot}</td>
-              <td className="p-3">{itemStatusLabel(item)}</td>
-              <td className={`p-3 ${item.drawings < 2 ? "text-brick-text" : ""}`}>{item.drawings} of 2</td>
+            <tr key={item.id} className="border-b border-dashed border-floor last:border-0 hover:bg-background">
+              <td className="p-3 font-semibold"><Link href={`/admin/items/${item.id}`} className="hover:underline underline-offset-4">{item.name}</Link></td>
+              <td className="p-3 capitalize">{item.slot}</td>
+              <td className="p-3"><StatusPill status={itemStatusLabel(item)} /></td>
+              <td className={`p-3 ${item.drawings < 2 ? "font-semibold text-brick-text" : ""}`}>{item.drawings} of 2</td>
               <td className="p-3 text-right">
                 <Link href={`/admin/items/${item.id}`} className="font-semibold text-eucalyptus underline">Edit</Link>
               </td>

@@ -1,0 +1,61 @@
+// lib/admin-posts.ts
+// The admin's database questions about posts (drafts included).
+import { sql } from "@/lib/db";
+import type { Category } from "@/lib/posts";
+
+export type AdminPost = {
+  id: number;
+  title: string;
+  slug: string;
+  category: Category;
+  summary: string;
+  body: string;
+  status: "draft" | "published";
+  publish_at: string | Date | null;
+  updated_at: string | Date;
+  image_url: string | null;
+  sources: string; // one per line, "Name | https://link" (lib/sources.ts)
+  item_ids: number[]; // the finds shown in this post, in order
+};
+
+export async function listPosts(): Promise<AdminPost[]> {
+  const db = sql();
+  const rows = await db`
+    select p.*,
+      coalesce((select array_agg(pi.item_id order by pi.position) from post_items pi where pi.post_id = p.id), '{}') as item_ids
+    from posts p order by p.updated_at desc`;
+  return rows as AdminPost[];
+}
+
+export async function getAdminPost(id: number): Promise<AdminPost | null> {
+  const db = sql();
+  const rows = await db`
+    select p.*,
+      coalesce((select array_agg(pi.item_id order by pi.position) from post_items pi where pi.post_id = p.id), '{}') as item_ids
+    from posts p where p.id = ${id}`;
+  return (rows[0] as AdminPost | undefined) ?? null;
+}
+
+// Every item, so you can tick which ones go in a post
+export async function listItemChoices(): Promise<{ id: number; name: string; status: string }[]> {
+  const db = sql();
+  const rows = await db`select id, name, status from items order by name`;
+  return rows as { id: number; name: string; status: string }[];
+}
+
+// "My Best Boots!" → "my-best-boots"
+export function makeSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "") // é → e
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+export function postStatusLabel(post: AdminPost): string {
+  if (post.status === "draft") return "Draft";
+  if (post.publish_at && new Date(post.publish_at) > new Date()) return "Scheduled";
+  return "Live";
+}

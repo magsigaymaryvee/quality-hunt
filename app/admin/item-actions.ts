@@ -7,6 +7,9 @@ import { sql } from "@/lib/db";
 import { checkAmazonLink } from "@/lib/amazon";
 import { SLOTS } from "@/lib/items";
 import { checkSvg } from "@/lib/svg";
+import { checkImageUrl } from "@/lib/links";
+import { saveUploadedImage } from "@/lib/uploads";
+import { STUDIO_OPEN } from "@/lib/features";
 
 export type ItemFormState = {
   errors: Record<string, string>; // field name → message
@@ -24,19 +27,34 @@ const ItemSchema = z.object({
   price_range: z.string().trim().min(2, "Add a price range, like $20–30.").max(20, "Keep the price short."),
   status: z.enum(["draft", "published"]),
   publish_at: z.string().trim(), // empty = now
+  image_url: z.string().trim().max(1000, "That picture link is too long.").default(""),
 });
 
 export async function saveItem(prev: ItemFormState, formData: FormData): Promise<ItemFormState> {
   await requireAdmin(); // only you can save items
 
-  const parsed = ItemSchema.safeParse(Object.fromEntries(formData));
+  // An uploaded (or cropped) product photo is saved straight away and replaces any pasted link
+  const fields = Object.fromEntries(formData) as Record<string, unknown>;
+  let uploadError = "";
+  const upload = String(formData.get("image_url_upload") ?? "");
+  if (upload) {
+    const saved = await saveUploadedImage(upload).catch(() => ({ error: "The photo couldn't be saved. Did you run db/week-20.sql in Neon?" }));
+    if ("error" in saved) uploadError = saved.error;
+    else fields.image_url = saved.url;
+  }
+
+  const parsed = ItemSchema.safeParse(fields);
   const errors: Record<string, string> = {};
+  if (uploadError) errors.image_url = uploadError;
   if (!parsed.success) {
     for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
   }
 
   const linkError = checkAmazonLink(String(formData.get("amazon_url") ?? "").trim());
   if (linkError && !errors.amazon_url) errors.amazon_url = linkError;
+
+  const imageError = checkImageUrl(String(fields.image_url ?? "").trim());
+  if (imageError && !errors.image_url) errors.image_url = imageError;
 
   // Read both drawing files (empty when you didn't choose a new one)
   const files: Record<string, string> = {};
@@ -55,14 +73,15 @@ export async function saveItem(prev: ItemFormState, formData: FormData): Promise
   }
 
   const id = Number(formData.get("id")) || null; // empty = a new item
-  if (!id && (!files.hourglass || !files.pear) && parsed.success && parsed.data.status === "published") {
+  // Drawings are only needed while the Style Studio is open; until then the product photo is enough
+  if (STUDIO_OPEN && !id && (!files.hourglass || !files.pear) && parsed.success && parsed.data.status === "published") {
     errors.drawing_hourglass ??= "A published item needs both drawings.";
   }
 
   if (!parsed.success || Object.keys(errors).length > 0) {
     const values: Record<string, string> = {};
-    for (const key of ["name", "slot", "amazon_url", "why_it_works", "price_range", "status", "publish_at"]) {
-      values[key] = String(formData.get(key) ?? "");
+    for (const key of ["name", "slot", "amazon_url", "why_it_works", "price_range", "status", "publish_at", "image_url"]) {
+      values[key] = String(fields[key] ?? ""); // includes a just-uploaded photo, so it isn't lost
     }
     const fileNote = files.hourglass || files.pear ? " Choose the drawing files again." : "";
     return { errors, message: `Please fix the marked fields.${fileNote}`, values, attempt: (prev.attempt ?? 0) + 1 };
@@ -75,13 +94,13 @@ export async function saveItem(prev: ItemFormState, formData: FormData): Promise
     await db`
       update items set name = ${item.name}, slot = ${item.slot}, amazon_url = ${item.amazon_url},
         why_it_works = ${item.why_it_works}, price_range = ${item.price_range},
-        status = ${item.status}, publish_at = ${publishAt}
+        status = ${item.status}, publish_at = ${publishAt}, image_url = ${item.image_url || null}
       where id = ${itemId}`;
   } else {
     const rows = await db`
-      insert into items (name, slot, amazon_url, why_it_works, price_range, status, publish_at)
+      insert into items (name, slot, amazon_url, why_it_works, price_range, status, publish_at, image_url)
       values (${item.name}, ${item.slot}, ${item.amazon_url}, ${item.why_it_works},
-              ${item.price_range}, ${item.status}, ${publishAt})
+              ${item.price_range}, ${item.status}, ${publishAt}, ${item.image_url || null})
       returning id`;
     itemId = rows[0].id as number;
   }

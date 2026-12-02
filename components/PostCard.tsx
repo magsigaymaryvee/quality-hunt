@@ -1,17 +1,34 @@
 import Link from "next/link";
-import type { Post } from "@/lib/posts";
+import CategoryArt from "@/components/CategoryArt";
+import { CATEGORY_LABELS, CATEGORY_TEXT, formatDate, readMinutes, type Post } from "@/lib/posts";
 
-export default function PostCard({ post }: { post: Post }) {
+// size="small" = just the picture and title (for "Keep reading")
+export default function PostCard({ post, size = "normal" }: { post: Post; size?: "normal" | "small" }) {
   return (
     <Link
       href={`/blog/${post.slug}`}
-      className="group grid gap-2 content-start rounded-2xl bg-white p-4 transition-shadow hover:shadow-md"
+      data-reveal
+      // lift on hover, a little "press" when clicked (the smooth timing comes from [data-reveal] in globals.css),
+      // then the post page rises in block by block
+      className="group grid content-start overflow-hidden rounded-2xl bg-white hover:-translate-y-1 hover:shadow-lg active:scale-[.97]"
     >
-      <span className="text-xs font-medium uppercase tracking-wide text-eucalyptus">
-        {post.category}
-      </span>
-      <h3 className="text-[17px] font-bold leading-snug group-hover:underline">{post.title}</h3>
-      <p className="text-sm">{post.summary}</p>
+      <CategoryArt category={post.category} src={post.image_url} className={size === "small" ? "h-36" : "h-48"} />
+      <div className="grid gap-1.5 p-4 md:p-5">
+        {size === "normal" && (
+          <span className={`text-xs font-semibold uppercase tracking-wider ${CATEGORY_TEXT[post.category]}`}>
+            {CATEGORY_LABELS[post.category] ?? post.category}
+          </span>
+        )}
+        <h3 className="text-[17px] font-bold leading-snug group-hover:underline">{post.title}</h3>
+        {size === "normal" && (
+          <>
+            <p className="text-sm">{post.summary}</p>
+            <p className="text-xs text-ink/70">
+              {formatDate(post.publish_at ?? post.updated_at)} · {readMinutes(post.body)} min read
+            </p>
+          </>
+        )}
+      </div>
     </Link>
   );
 }

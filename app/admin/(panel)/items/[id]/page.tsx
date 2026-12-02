@@ -2,8 +2,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ItemForm from "@/components/ItemForm";
+import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
 import { getDrawingUrls, getItem, itemStatusLabel } from "@/lib/items";
+import { STUDIO_OPEN } from "@/lib/features";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -24,17 +26,18 @@ async function EditItem({ params, searchParams }: Props) {
   const { saved } = await searchParams;
   const item = await getItem(Number(id) || 0);
   if (!item) notFound();
-  const drawings = await getDrawingUrls(item.id);
+  const drawings = STUDIO_OPEN ? await getDrawingUrls(item.id) : null;
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-[32px] font-extrabold">Edit: {item.name}</h1>
-      {saved && <p role="status" className="rounded-xl bg-wall p-3 font-semibold">Saved. Status: {itemStatusLabel(item)}</p>}
+      <AdminHeader eyebrow="Edit item" title={item.name} />
+      {saved && <p role="status" className="rounded-2xl bg-wall p-4 font-semibold">✓ Saved. Status: {itemStatusLabel(item)}</p>}
 
       {/* Preview: the item on both models, exactly as the Style Studio stacks it */}
+      {drawings && (
       <div className="grid grid-cols-2 gap-4">
         {(["hourglass", "pear"] as const).map((shape) => (
-          <figure key={shape} className="grid gap-2 rounded-2xl bg-wall p-3">
+          <figure key={shape} className="grid gap-2 rounded-3xl bg-wall p-4">
             <div className="relative mx-auto aspect-[2/5] w-full max-w-[180px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/studio/model-${shape}.svg`} alt="" className="absolute inset-0 h-full w-full" />
@@ -49,6 +52,7 @@ async function EditItem({ params, searchParams }: Props) {
           </figure>
         ))}
       </div>
+      )}
 
       <ItemForm item={item} />
     </div>
