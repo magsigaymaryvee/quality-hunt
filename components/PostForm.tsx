@@ -131,6 +131,7 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
           <p><b>## My subheading</b> on its own line makes a subheading.</p>
           <p><b>[words to click](https://link)</b> makes a link. Use <b>/blog/post-name</b> for your own posts.</p>
           <p><b>![what the picture shows](https://picture-link)</b> on its own line adds a picture. Or click <b>Add photo</b> below to upload one from your computer: it goes where your cursor is.</p>
+          <p><b>A YouTube link</b> (like https://youtu.be/…) on its own line adds the video. Readers click play, and each play counts as a view on your channel. For a caption: <b>![what the video shows](YouTube link)</b>.</p>
           <p><b>Related: [How to organise your room](/blog/post-name)</b> on its own line adds a highlighted &ldquo;Related&rdquo; box.</p>
           <p><b>[1]</b> right after a sentence points to source 1 in the Sources box below. It shows as a small clickable number.</p>
         </div>

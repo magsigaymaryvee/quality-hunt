@@ -51,6 +51,7 @@ async function PostTable() {
                   {status === "Live" && (
                     <Link href={`/blog/${post.slug}`} className="mr-3 underline">View</Link>
                   )}
+                  <Link href={`/admin/preview/posts/${post.id}`} target="_blank" className="mr-3 underline">Preview<span className="sr-only"> (opens in a new tab)</span></Link>
                   <Link href={`/admin/posts/${post.id}/social`} className="mr-3 underline">Social kit</Link>
                   <Link href={`/admin/posts/${post.id}`} className="font-semibold text-eucalyptus underline">Edit</Link>
                 </td>

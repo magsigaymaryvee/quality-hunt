@@ -4,12 +4,15 @@
 //   ## Subheading                  → subheading
 //   [words](https://… or /blog/…)  → link
 //   ![what it shows](https://…)    → picture (on its own line)
+//   https://youtu.be/…             → YouTube video, click to play (on its own line; or ![caption](youtube link))
 //   Related: [words](/blog/…)      → highlighted "Related" box (on its own line)
 //   [1]                            → small source number, jumps to "Sources" under the post
 // React shows all text as plain text, so nothing typed here can run code.
 import Link from "next/link";
 import { isSafeHref } from "@/lib/links";
 import { isAmazonHost } from "@/lib/amazon";
+import { youtubeVideo } from "@/lib/youtube";
+import YouTubeVideo from "@/components/YouTubeVideo";
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 const IMAGE = /^!\[([^\]]*)\]\(((?:https:\/\/|\/(?!\/))[^)\s]+)\)$/; // https:// or a picture on this site
@@ -132,9 +135,22 @@ export default function RichText({ body }: { body: string }) {
             </aside>
           );
         }
+        // A YouTube link on its own line → the video, click to play
+        const bareVideo = youtubeVideo(block);
+        if (bareVideo) return <YouTubeVideo key={i} video={bareVideo} />;
         const picture = block.match(IMAGE);
         if (picture) {
           const [, alt, src] = picture;
+          // ![caption](youtube link) → the video with a caption (or a step title above it)
+          const video = youtubeVideo(src);
+          if (video) {
+            return (
+              <div key={i} className="grid gap-4">
+                {stepTitle(alt) && <StepHeading text={alt} />}
+                <YouTubeVideo video={video} title={stepTitle(alt) ? undefined : alt} />
+              </div>
+            );
+          }
           // A photo described as a step ("1. Cozy Sweater Dress") gets the step title ABOVE it,
           // like the other steps, instead of a small caption underneath
           const isStep = Boolean(stepTitle(alt));

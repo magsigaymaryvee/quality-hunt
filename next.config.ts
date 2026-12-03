@@ -15,7 +15,8 @@ const csp = [
   `connect-src 'self'${isDev ? " ws: wss:" : ""}`, // dev mode's live reload uses a websocket
   "worker-src 'self' blob:", // the framework starts small background helpers from this site's own code
   "media-src 'self' blob:", // the Social kit plays back the videos it makes in the browser
-  "frame-src 'none'",
+  // Only YouTube's privacy-enhanced player may appear inside a page (videos in blog posts). Nothing else.
+  "frame-src https://www.youtube-nocookie.com",
   "frame-ancestors 'none'", // no other site can show this site inside a frame (stops click-jacking)
   "object-src 'none'",
   "base-uri 'self'",

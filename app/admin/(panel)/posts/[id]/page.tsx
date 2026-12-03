@@ -7,6 +7,7 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminPost, listItemChoices, postStatusLabel } from "@/lib/admin-posts";
 import DeleteBox from "@/components/admin/DeleteBox";
+import EyeIcon from "@/components/admin/EyeIcon";
 import { deletePost } from "@/app/admin/delete-actions";
 
 type Props = {
@@ -42,6 +43,13 @@ async function EditPost({ params, searchParams }: Props) {
           )}
         </p>
       )}
+      <p className="-mt-2 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 text-sm">
+        <Link href={`/admin/preview/posts/${post.id}`} target="_blank"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white hover:bg-eucalyptus transition-colors">
+          <EyeIcon /> Preview<span className="sr-only"> (opens in a new tab)</span>
+        </Link>
+        <span>See it exactly as readers will. Save first: the preview shows the last saved version.</span>
+      </p>
       <PostForm post={post} items={items} />
 
       <DeleteBox action={deletePost} id={post.id} what="post" name={post.title}
