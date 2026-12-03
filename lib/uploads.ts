@@ -43,3 +43,19 @@ export async function saveUploadedImage(dataUrl: string): Promise<{ url: string 
 
 /** true for the address of a photo uploaded here, e.g. /api/images/12 */
 export const isUploadedImagePath = (value: string) => /^\/api\/images\/\d+$/.test(value);
+
+/**
+ * Deletes uploaded photos that nothing uses any more: not a post's cover, not inside a post's text,
+ * not an item's picture. Photos uploaded in the last day are always kept, so a photo you just added
+ * to a form you haven't saved yet is never lost. Returns how many were deleted.
+ */
+export async function removeUnusedImages(): Promise<number> {
+  const rows = await sql()`
+    delete from uploaded_images u
+    where u.created_at < now() - interval '1 day'
+      and not exists (select 1 from posts p
+        where p.image_url = '/api/images/' || u.id or p.body ~ ('/api/images/' || u.id || '([^0-9]|$)'))
+      and not exists (select 1 from items i where i.image_url = '/api/images/' || u.id)
+    returning u.id`;
+  return rows.length;
+}

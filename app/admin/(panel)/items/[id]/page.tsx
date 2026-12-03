@@ -6,6 +6,9 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
 import { getDrawingUrls, getItem, itemStatusLabel } from "@/lib/items";
 import { STUDIO_OPEN } from "@/lib/features";
+import DeleteBox from "@/components/admin/DeleteBox";
+import { deleteItem } from "@/app/admin/delete-actions";
+import { itemUsage } from "@/lib/deletes";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -27,6 +30,7 @@ async function EditItem({ params, searchParams }: Props) {
   const item = await getItem(Number(id) || 0);
   if (!item) notFound();
   const drawings = STUDIO_OPEN ? await getDrawingUrls(item.id) : null;
+  const usage = await itemUsage(item.id);
 
   return (
     <div className="grid gap-6">
@@ -55,6 +59,13 @@ async function EditItem({ params, searchParams }: Props) {
       )}
 
       <ItemForm item={item} />
+
+      <DeleteBox action={deleteItem} id={item.id} what="item" name={item.name}
+        notes={[
+          ...usage.posts.map((t) => `It's taken out of the post “${t}”.`),
+          ...(usage.looks ? [`It's taken out of ${usage.looks} Style Studio look${usage.looks === 1 ? "" : "s"}.`] : []),
+          "Its photo is deleted too, unless something else still uses it.",
+        ]} />
     </div>
   );
 }

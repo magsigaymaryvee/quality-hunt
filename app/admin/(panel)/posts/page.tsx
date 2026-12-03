@@ -7,10 +7,13 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import StatusPill from "@/components/admin/StatusPill";
 import { CATEGORY_LABELS, CATEGORY_TEXT } from "@/lib/posts";
 
-export default function PostsPage() {
+export default function PostsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   return (
     <div className="grid gap-6">
       <AdminHeader eyebrow="Blog" title="Posts" action={{ href: "/admin/posts/new", label: "Write a post" }} />
+      <Suspense fallback={null}>
+        <DeletedNote searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<p>Loading…</p>}>
         <PostTable />
       </Suspense>
@@ -58,4 +61,10 @@ async function PostTable() {
       </table>
     </div>
   );
+}
+
+async function DeletedNote({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
+  if (!deleted) return null;
+  return <p role="status" className="rounded-2xl bg-wall p-4 font-semibold">✓ Deleted. The post is gone from the website and the database.</p>;
 }

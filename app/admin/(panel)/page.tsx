@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { removeUnusedImages } from "@/lib/uploads";
 import { nextUp } from "@/lib/plan";
 
 export default function DashboardPage() {
@@ -23,6 +24,7 @@ async function Dashboard() {
   // Housekeeping: forget expired sign-ins and sign-in activity older than 90 days
   await db`delete from sessions where expires_at < now()`;
   await db`delete from security_events where created_at < now() - interval '90 days'`;
+  await removeUnusedImages(); // photos nothing uses any more (kept for a day first)
   const [counts] = await db`
     select
       (select count(*) from items)::int as items,

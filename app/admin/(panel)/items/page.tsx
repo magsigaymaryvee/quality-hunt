@@ -6,10 +6,13 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import StatusPill from "@/components/admin/StatusPill";
 import { itemStatusLabel, listItems } from "@/lib/items";
 
-export default function ItemsPage() {
+export default function ItemsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   return (
     <div className="grid gap-6">
       <AdminHeader eyebrow="Amazon finds" title="Items" action={{ href: "/admin/items/new", label: "Add item" }} />
+      <Suspense fallback={null}>
+        <DeletedNote searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<p>Loading…</p>}>
         <ItemTable />
       </Suspense>
@@ -50,4 +53,9 @@ async function ItemTable() {
       </table>
     </div>
   );
+}
+async function DeletedNote({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
+  if (!deleted) return null;
+  return <p role="status" className="rounded-2xl bg-wall p-4 font-semibold">✓ Deleted. The item is gone from the website and the database.</p>;
 }
