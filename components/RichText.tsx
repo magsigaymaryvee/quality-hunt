@@ -7,7 +7,10 @@
 //   https://youtu.be/…             → YouTube video, click to play (on its own line; or ![caption](youtube link))
 //   Related: [words](/blog/…)      → highlighted "Related" box (on its own line)
 //   [1]                            → small source number, jumps to "Sources" under the post
+//   **words**                      → bold words, like a money amount: **$5,050**
+//   - item                         → bullet point with a yellow dot
 // React shows all text as plain text, so nothing typed here can run code.
+import { Fragment } from "react";
 import Link from "next/link";
 import { isSafeHref } from "@/lib/links";
 import { isAmazonHost } from "@/lib/amazon";
@@ -17,6 +20,8 @@ import YouTubeVideo from "@/components/YouTubeVideo";
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 const IMAGE = /^!\[([^\]]*)\]\(((?:https:\/\/|\/(?!\/))[^)\s]+)\)$/; // https:// or a picture on this site
 const RELATED = /^related:\s*(.*\[[^\]]+\]\([^)\s]+\).*)$/i; // must contain a link
+const BULLET = /^\s*(?:[-•●▪◦*])\s+/; // "- item" (also • or *) → a bullet point
+const BOLD = /\*\*(?=\S)(.+?)(?<=\S)\*\*/; // **words** → bold (split() keeps the words at odd places)
 
 // "My First Heading" → "my-first-heading"
 export function toId(text: string) {
@@ -51,7 +56,7 @@ function StepHeading({ text }: { text: string }) {
   return (
     // data-reveal: fades up gently as it scrolls into view (components/Reveal.tsx). Paragraphs stay still so reading isn't slowed.
     <h2 data-reveal id={toId(text)} className="mt-6 flex items-center gap-3 text-[24px] font-extrabold leading-snug scroll-mt-24">
-      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mustard text-base text-ink">
+      <span aria-hidden="true" className="qh-step-num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mustard text-base text-ink">
         {step.num}
       </span>
       <span>
@@ -83,8 +88,21 @@ function Cited({ text, at }: { text: string; at: number }) {
   );
 }
 
-// One line of text with [links](…) and [1] source numbers inside it
+// One line of text: **bold words** first, then links and source numbers inside each piece
 function Inline({ text }: { text: string }) {
+  const bits = text.split(BOLD); // odd places are the bold words
+  if (bits.length === 1) return <Links text={text} />;
+  return (
+    <>
+      {bits.map((bit, i) =>
+        i % 2 === 0 ? <Links key={i} text={bit} /> : <strong key={i} className="font-bold"><Links text={bit} /></strong>,
+      )}
+    </>
+  );
+}
+
+// [links](…) and [1] source numbers inside a piece of text
+function Links({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(LINK)) {
@@ -118,7 +136,7 @@ export default function RichText({ body }: { body: string }) {
         if (block.startsWith("## ")) {
           const heading = block.slice(3).trim();
           return (
-            <h2 key={i} id={toId(heading)} className="mt-4 text-[26px] font-extrabold leading-snug scroll-mt-6">
+            <h2 key={i} data-reveal id={toId(heading)} className="qh-h2 mt-6 text-[26px] font-extrabold leading-snug scroll-mt-24">
               {heading}
             </h2>
           );
@@ -167,18 +185,38 @@ export default function RichText({ body }: { body: string }) {
           );
         }
         if (!block.includes("\n") && stepTitle(block)) return <StepHeading key={i} text={block} />;
-        // Single line breaks inside a paragraph are kept
-        const lines = block.split("\n");
-        return (
-          <p key={i}>
-            {lines.map((line, j) => (
-              <span key={j}>
-                {j > 0 && <br />}
-                <Inline text={line} />
-              </span>
-            ))}
-          </p>
+        // Lines starting with "- " (or • or *) are bullet points: a list with small mustard dots,
+        // matching the yellow step circles. Other lines around them stay paragraphs.
+        // Single line breaks inside a paragraph are kept.
+        const groups: { bullets: boolean; lines: string[] }[] = [];
+        for (const line of block.split("\n")) {
+          const bullet = BULLET.test(line);
+          const text = bullet ? line.replace(BULLET, "") : line;
+          const last = groups[groups.length - 1];
+          if (last && last.bullets === bullet) last.lines.push(text);
+          else groups.push({ bullets: bullet, lines: [text] });
+        }
+        const parts = groups.map((g, k) =>
+          g.bullets ? (
+            <ul key={k} data-reveal className="qh-bullets grid gap-2">
+              {g.lines.map((line, j) => (
+                <li key={j} style={{ "--i": j } as React.CSSProperties} className="relative pl-7 before:absolute before:left-1.5 before:top-[0.6em] before:h-2.5 before:w-2.5 before:rounded-full before:bg-mustard">
+                  <Inline text={line} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p key={k}>
+              {g.lines.map((line, j) => (
+                <span key={j}>
+                  {j > 0 && <br />}
+                  <Inline text={line} />
+                </span>
+              ))}
+            </p>
+          ),
         );
+        return parts.length === 1 ? <Fragment key={i}>{parts[0]}</Fragment> : <div key={i} className="grid gap-3">{parts}</div>;
       })}
     </>
   );

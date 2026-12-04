@@ -6,6 +6,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import PostArticle from "@/components/PostArticle";
+import { SITE_URL } from "@/lib/site";
 import { getPostBySlug, getPostItems, getRelatedPosts } from "@/lib/posts";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -24,5 +25,5 @@ async function PostContent({ params }: Props) {
   if (!post) notFound(); // missing, draft or not yet scheduled → 404
 
   const [items, related] = await Promise.all([getPostItems(post.id), getRelatedPosts(post)]);
-  return <PostArticle post={post} items={items} related={related} />;
+  return <PostArticle post={post} items={items} related={related} siteUrl={SITE_URL} />;
 }

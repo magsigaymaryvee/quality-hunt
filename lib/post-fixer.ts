@@ -8,7 +8,9 @@
 //   • the same link twice → the same number;  http:// → https://;  tracking bits (utm_…, fbclid…) removed
 //   • a picture link alone on a line → a picture;  a YouTube link → the video on its own line
 //   • links to your own site → /blog/… links;  "# Heading" or "**Heading**" alone → "## Heading"
-//   • • bullets → "- " bullets;  **bold** stars removed (the site doesn't show bold);  extra blank lines removed
+//   • • bullets → "- " bullets;  **bold** is kept (shows bold);  extra blank lines removed
+//   • leftover marks like *italic*, a stray / or *, "> " or !!! are worked out and removed (lib/post-marks.ts)
+import { cleanMarks, MARK_NOTES, type MarkKind } from "@/lib/post-marks";
 import { parseSources, type Source } from "@/lib/sources";
 import { youtubeVideo } from "@/lib/youtube";
 
@@ -71,9 +73,36 @@ function nameFor(url: string): string {
 const slugWords = (path: string) =>
   (path.split("/").filter(Boolean).pop() ?? "this post").replace(/[-_]+/g, " ");
 
+// A numbered line → a step with the yellow number circle (components/RichText.tsx draws it when a short
+// "1. Title" with no full stop stands on its own). Also understands "1)", "1 -", "Step 1:", "Tip 2 –".
+// A long line is split into a short title and its text: "1. Use a binder: clear pockets show progress."
+// → "1. Use a binder" then "Clear pockets show progress."  Returns null when it isn't a step.
+const NUMBERED = /^(?:(?:step|tip|idea|way|day|week|no\.?|#)\s*)?(\d{1,2})\s*[.):–—-]\s+(.+)$/i;
+function numberedStep(line: string): { title: string; text: string } | null {
+  const m = line.trim().match(NUMBERED);
+  if (!m) return null;
+  const [, num, rest] = m;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const make = (title: string, text: string) => {
+    title = title.replace(/\*\*/g, "").trim().replace(/[.:;,]+$/, ""); // step titles are bold already
+    if (title.length < 2 || title.length > 90 || /\[\d{1,2}\](?!\()/.test(title)) return null; // a [1] belongs in the text
+    return { title: `${num}. ${cap(title)}`, text: cap(text.trim()) };
+  };
+  // "Title: text", "Title – text", "Title - text"
+  const sep = rest.match(/^(.{2,80}?)(?::\s+|\s+[–—-]\s+)(.+)$/);
+  if (sep) return make(sep[1], sep[2]);
+  // already short: "1. Use a binder"
+  if (rest.length <= 90 && !/[.!?]\s/.test(rest) && !/\.\.\.$/.test(rest)) return make(rest, "");
+  // first sentence as the title: "Use a binder. It shows progress."
+  const first = rest.match(/^(.{2,80}?[^.\s])\.\s+(.+)$/);
+  if (first && first[1].split(/\s+/).length <= 10) return make(first[1], first[2]);
+  return null; // a long numbered sentence stays as it is
+}
+
 export function fixPost(rawBody: string, rawSources: string): FixResult {
   const notes = new Set<string>();
-  const counts = { cited: 0, images: 0, videos: 0, own: 0, headings: 0, bullets: 0, bold: 0, listMoved: 0 };
+  const marks = new Map<MarkKind, number>();
+  const counts = { steps: 0, cited: 0, images: 0, videos: 0, own: 0, headings: 0, bullets: 0, bold: 0, listMoved: 0 };
 
   let body = rawBody
     .replace(/\r\n?/g, "\n")
@@ -147,17 +176,31 @@ export function fixPost(rawBody: string, rawSources: string): FixResult {
 
     // headings
     const hash = t.match(/^#{1,6}\s+(.+?)\s*#*$/);
-    const bold = t.match(/^(\*\*|__)(.+?)\1:?$/);
+    // a short bold line on its own is a heading; a bold amount like **$5,050** or a bold sentence stays bold text
+    const boldLine = t.match(/^(\*\*|__)(.+?)\1:?$/);
+    const bold = boldLine && /[A-Za-z]/.test(boldLine[2]) && !/[.!?]$/.test(boldLine[2]) && boldLine[2].split(/\s+/).length <= 10 ? boldLine : null;
     if ((hash && !t.startsWith("## ")) || bold) {
-      out.push("", `## ${(hash?.[1] ?? bold![2]).replace(/\*\*|__/g, "").trim()}`, "");
-      counts.headings++;
+      const heading = cleanMarks((hash?.[1] ?? bold![2]).replace(/\*\*|__/g, "").trim(), marks).replace(/:$/, "");
+      const asStep = numberedStep(heading); // "**1. Use a binder**" is a step, not a heading
+      if (asStep) {
+        out.push("", asStep.title, "");
+        if (asStep.text) out.push(asStep.text, "");
+        counts.steps++;
+      } else {
+        out.push("", `## ${heading}`, "");
+        counts.headings++;
+      }
       continue;
     }
-    if (t.startsWith("## ")) { out.push("", t, ""); continue; }
+    if (t.startsWith("## ")) { out.push("", `## ${cleanMarks(t.slice(3), marks).replace(/:$/, "")}`, ""); continue; }
 
     // bullets and bold stars
     if (/^\s*[•●▪◦·*]\s+/.test(line)) { line = line.replace(/^\s*[•●▪◦·*]\s+/, "- "); counts.bullets++; }
-    if (/\*\*[^*]+\*\*|__[^_]+__/.test(line)) { line = line.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, "$1$2"); counts.bold++; }
+    // bold is kept (the site shows **words** in bold); __words__ and ***words*** become **words**
+    if (/\*\*[^*]+\*\*|__[^_]+__/.test(line)) {
+      line = line.replace(/\*\*\*([^*]+)\*\*\*/g, "**$1**").replace(/(^|[^\w])__(?=\S)([^_]+?)(?<=\S)__(?!\w)/g, "$1**$2**");
+      counts.bold++;
+    }
 
     // a link alone on the line
     const only = t.match(/^<?(https?:\/\/\S+?)>?$/);
@@ -219,6 +262,16 @@ export function fixPost(rawBody: string, rawSources: string): FixResult {
       .replace(/(\[\d{1,2}\])\s+([.,;:!?])/g, "$1$2")
       .replace(/\s+([.,;:!?])(?=\s|$)/g, "$1")
       .replace(/\s+$/, "");
+    const bullet = line.match(/^\s*- /)?.[0] ?? ""; // "- " bullets stay
+    line = bullet + cleanMarks(line.slice(bullet.length), marks);
+    if (!line.trim() && t) continue; // the line was only marks
+    const step = numberedStep(line);
+    if (step) {
+      out.push("", step.title, "");
+      if (step.text) out.push(step.text, "");
+      counts.steps++;
+      continue;
+    }
     out.push(line);
     for (const v of videos) out.push("", v, "");
   }
@@ -235,9 +288,11 @@ export function fixPost(rawBody: string, rawSources: string): FixResult {
   if (counts.videos) changes.push(`Put ${counts.videos} YouTube video${counts.videos === 1 ? "" : "s"} on ${counts.videos === 1 ? "its" : "their"} own line, so ${counts.videos === 1 ? "it shows" : "they show"} as a player.`);
   if (counts.images) changes.push(`Turned ${counts.images} picture link${counts.images === 1 ? "" : "s"} into a picture. Type what ${counts.images === 1 ? "it shows" : "each shows"} inside the ![ ].`);
   if (counts.own) changes.push(`Changed ${counts.own} link${counts.own === 1 ? "" : "s"} to your own site into /blog/… links.`);
+  if (counts.steps) changes.push(`Made ${counts.steps} numbered step${counts.steps === 1 ? "" : "s"} with the yellow number circle: each step title is on its own line, with its text under it.`);
   if (counts.headings) changes.push(`Made ${counts.headings} subheading${counts.headings === 1 ? "" : "s"} (## …).`);
   if (counts.bullets) changes.push(`Tidied ${counts.bullets} bullet point${counts.bullets === 1 ? "" : "s"} into "- " bullets.`);
-  if (counts.bold) changes.push("Removed ** bold stars (the site doesn't show bold text).");
+  if (counts.bold) changes.push(`Kept your bold text (like **$5,050**): it shows in bold on the site.`);
+  for (const [kind, n] of marks) changes.push(`Removed ${n > 1 ? `in ${n} places: ` : ""}${MARK_NOTES[kind]}.`);
   if (body !== rawBody.trim() && changes.length === 0) changes.push("Tidied spaces and blank lines.");
   const unnamed = list.filter((s) => s.url && !s.name.includes("–") && s.name === siteName(new URL(s.url).hostname)).length;
   if (unnamed) changes.push(`${unnamed} source${unnamed === 1 ? " is" : "s are"} named after the site only. Add the article or product name before the |.`);

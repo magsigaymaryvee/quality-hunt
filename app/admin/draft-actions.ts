@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { writeDraft, type Draft } from "@/lib/draft-agent";
 import { checkCopying, type CopyReport } from "@/lib/copy-check";
 import { hasGeminiKey } from "@/lib/gemini";
+import { arrangeLayout } from "@/lib/post-layout";
 
 // "✨ Draft it with sources" in the post form. Never saves or publishes anything by itself.
 export async function draftPost(input: { title: string; category: string; summary: string; extra: string }):
@@ -29,4 +30,19 @@ export async function draftPost(input: { title: string; category: string; summar
 export async function checkPostCopying(body: string, sources: string): Promise<CopyReport> {
   await requireAdmin();
   return checkCopying(String(body ?? "").slice(0, 100000), String(sources ?? "").slice(0, 5000));
+}
+
+// "Fix my text", step 2: put the (already link-fixed) post text into the site's layout
+export async function arrangePost(body: string): Promise<{ body?: string; error?: string }> {
+  await requireAdmin();
+  if (!hasGeminiKey()) return { error: "Arranging headings and numbered steps needs your free Gemini key (scripts/village/README.md, step 1). Your links were still fixed." };
+  const text = String(body ?? "").slice(0, 30000);
+  if (!text.trim()) return { error: "There's no post text to arrange." };
+  try {
+    const r = await arrangeLayout(text);
+    if ("error" in r) return { error: `Didn't change the layout: ${r.error}, so your text was kept as it was. Try again, or arrange it by hand.` };
+    return { body: r.body };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Something went wrong. Try again." };
+  }
 }

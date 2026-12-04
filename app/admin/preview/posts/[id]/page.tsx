@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import PostArticle from "@/components/PostArticle";
+import LivePostArticle from "@/components/admin/LivePostArticle";
+import { SITE_URL } from "@/lib/site";
 import EyeIcon from "@/components/admin/EyeIcon";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminPost, postStatusLabel } from "@/lib/admin-posts";
@@ -42,14 +44,16 @@ async function Preview({ params }: Props) {
       <div role="status" className="sticky top-0 z-40 bg-mustard text-ink">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm md:px-6">
           <b className="inline-flex items-center gap-2"><EyeIcon /> Preview · {status === "Live" ? "this post is live" : `${status}: only you can see this page`}</b>
-          <span>Showing the last saved version.</span>
+          <span>Updates live as you type in the editor. Save there to keep your changes.</span>
           {hiddenFinds > 0 && (
             <span>{hiddenFinds} find{hiddenFinds === 1 ? " is" : "s are"} still a draft, so {hiddenFinds === 1 ? "it's" : "they're"} hidden here too.</span>
           )}
           <Link href={`/admin/posts/${post.id}`} className="ml-auto font-semibold underline underline-offset-4">← Back to editing</Link>
         </div>
       </div>
-      <PostArticle post={asPost} items={items} related={related} />
+      <LivePostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL}>
+        <PostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL} />
+      </LivePostArticle>
     </>
   );
 }

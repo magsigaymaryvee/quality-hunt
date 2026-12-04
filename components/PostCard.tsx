@@ -1,6 +1,8 @@
 import Link from "next/link";
 import CategoryArt from "@/components/CategoryArt";
-import { CATEGORY_LABELS, CATEGORY_TEXT, formatDate, readMinutes, type Post } from "@/lib/posts";
+import { CATEGORY_LABELS, CATEGORY_TEXT } from "@/lib/categories";
+import { formatDate, readMinutes } from "@/lib/post-format";
+import type { Post } from "@/lib/posts";
 
 // size="small" = just the picture and title (for "Keep reading")
 export default function PostCard({ post, size = "normal" }: { post: Post; size?: "normal" | "small" }) {

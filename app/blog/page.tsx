@@ -51,13 +51,23 @@ async function PostList({ searchParams }: Props) {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-6">
-        <div className="grid gap-1">
-          <h1 className="text-[40px] md:text-[52px] font-extrabold leading-tight">The blog</h1>
-          <p>Every find is checked before it lands here.</p>
+      <header className="relative flex flex-wrap items-end justify-between gap-6 overflow-hidden rounded-[2rem] bg-wall px-6 py-8 md:px-10 md:py-10">
+        <span aria-hidden="true" className="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-mustard-soft/50" />
+        <div className="qh-stagger relative grid gap-2">
+          <h1 className="text-[40px] md:text-[56px] font-extrabold leading-tight">
+            The <span className="relative inline-block">blog
+              <svg aria-hidden="true" className="qh-underline absolute left-0 -bottom-1 h-3 w-full overflow-visible text-mustard" viewBox="0 0 300 12" preserveAspectRatio="none">
+                <path d="M2 8 C 50 2, 100 12, 150 6 S 250 2, 298 7" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+              </svg>
+            </span>
+          </h1>
+          <p className="text-lg">Fashion finds, home fixes and money tips. Every find is checked before it lands here.</p>
         </div>
-        <form role="search" action="/blog" className="w-full sm:w-72">
+        <form role="search" action="/blog" className="relative w-full sm:w-72">
           {active && <input type="hidden" name="category" value={active} />}
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/60" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+          </svg>
           <label htmlFor="post-search" className="sr-only">
             Search posts
           </label>
@@ -67,7 +77,7 @@ async function PostList({ searchParams }: Props) {
             name="q"
             defaultValue={search}
             placeholder="Search posts…"
-            className="w-full min-h-11 rounded-full border border-floor bg-white px-5 text-sm placeholder:text-ink/60"
+            className="w-full min-h-12 rounded-full border-[1.5px] border-transparent bg-white pl-11 pr-5 text-sm shadow-sm transition-[border-color,box-shadow] duration-200 placeholder:text-ink/60 focus:border-eucalyptus focus:shadow-md"
           />
         </form>
       </header>
@@ -81,8 +91,8 @@ async function PostList({ searchParams }: Props) {
                 <Link
                   href={tab.value ? `/blog?category=${tab.value}` : "/blog"}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold ${
-                    isActive ? "bg-eucalyptus text-white" : "border-[1.5px] border-ink/40 hover:bg-white"
+                  className={`inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,translate,box-shadow] duration-200 ${
+                    isActive ? "bg-eucalyptus text-white shadow-md" : "border-[1.5px] border-ink/40 hover:-translate-y-0.5 hover:border-ink hover:bg-white"
                   }`}
                 >
                   {tab.label}

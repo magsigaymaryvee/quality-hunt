@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { arrangePost } from "@/app/admin/draft-actions";
 import { savePost, type PostFormState } from "@/app/admin/post-actions";
 import type { AdminPost } from "@/lib/admin-posts";
 import ImageUrlField from "@/components/ImageUrlField";
-import RichText from "@/components/RichText";
-import EyeIcon from "@/components/admin/EyeIcon";
 import { fixPost } from "@/lib/post-fixer";
+import { PREVIEW_CHANNEL, type LiveEdit } from "@/components/admin/LivePostArticle";
 import PhotoInsertButton from "@/components/PhotoInsertButton";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { CopyCheckButton, DraftAgent } from "@/components/DraftAgent";
@@ -69,13 +69,42 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
   const [order, setOrder] = useState<number[]>(picked); // ticked items, in the order you ticked them
   // The post text and sources boxes stay "uncontrolled" (the photo button types into them),
   // so the live source check reads them whenever anything in the form changes.
-  const [text, setText] = useState({ body: v.body ?? "", sources: v.sources ?? "", title: v.title ?? "", summary: v.summary ?? "" });
-  const [showLive, setShowLive] = useState(false);
+  const [text, setText] = useState({ body: v.body ?? "", sources: v.sources ?? "" });
   // "Fix my text": what it changed, and what was there before (for Undo)
   const [fixed, setFixed] = useState<{ changes: string[]; before: { body: string; sources: string } } | null>(null);
+  const [arranging, startArranging] = useTransition();
+  // The Preview tab (if open) redraws the post live from these boxes: see components/admin/LivePostArticle.tsx
+  const channel = useRef<BroadcastChannel | null>(null);
+  // the cover picture as it is now: a photo you just uploaded and cropped (not saved yet), or the pasted link
+  const coverNow = () => {
+    const field = (n: string) => (document.querySelector(`input[name="${n}"]`) as HTMLInputElement | null)?.value ?? "";
+    const value = field("image_url_upload") || field("image_url");
+    return /^(https:\/\/|\/api\/images\/|data:image\/)/.test(value) ? value : "";
+  };
+  const sendToPreview = () => {
+    if (!postId || !channel.current) return;
+    const box = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? "";
+    const edit: LiveEdit = { type: "edit", id: postId, title: box("title"), summary: box("summary"), body: box("body"), sources: box("sources"), category: box("category"), image_url: coverNow() };
+    channel.current.postMessage(edit);
+  };
+  useEffect(() => {
+    if (!postId || typeof BroadcastChannel === "undefined") return;
+    const c = new BroadcastChannel(PREVIEW_CHANNEL);
+    channel.current = c;
+    c.onmessage = (e: MessageEvent<{ type: string; id: number }>) => { if (e.data?.type === "hello" && e.data.id === postId) sendToPreview(); };
+    // uploading and cropping a cover doesn't count as typing, so check the cover once a second too
+    let lastCover = coverNow();
+    const timer = setInterval(() => {
+      const now = coverNow();
+      if (now !== lastCover) { lastCover = now; sendToPreview(); }
+    }, 1000);
+    return () => { clearInterval(timer); c.close(); channel.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId]);
   const readBoxes = () => {
     const box = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? "";
-    setText({ body: box("body"), sources: box("sources"), title: box("title"), summary: box("summary") });
+    setText({ body: box("body"), sources: box("sources") });
+    sendToPreview();
   };
 
   // Tidy pasted notes and links into the post format (lib/post-fixer.ts). Your words aren't changed.
@@ -88,7 +117,20 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
     body.value = result.body;
     sources.value = result.sources;
     readBoxes();
-    setFixed({ changes: result.changes.length ? result.changes : ["Nothing needed fixing."], before });
+    const changes = result.changes;
+    setFixed({ changes, before });
+    // Step 2: headings, numbered steps and where the source numbers go, like the site's posts
+    startArranging(async () => {
+      const r = await arrangePost(result.body);
+      if (body.value !== result.body) return; // you typed in the meantime: leave your text alone
+      if (r.body) {
+        body.value = r.body;
+        readBoxes();
+        setFixed({ changes: ["Arranged it like the site's posts: an opening, ## headings, numbered steps (1. 2. 3.) and source numbers after each sentence.", ...changes], before });
+      } else {
+        setFixed({ changes: [...(changes.length ? changes : ["Nothing needed fixing."]), r.error ?? "Couldn't arrange the layout."], before });
+      }
+    });
   }
   function undoFix() {
     if (!fixed) return;
@@ -142,7 +184,7 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
       <ImageUrlField
         name="image_url"
         label="Cover picture (optional)"
-        hint="Paste the picture's web address (right-click a picture → Copy image address). Shows on the post's card (blog list, home page). Leave empty to use the category drawing."
+        hint="Paste the picture's web address (right-click a picture → Copy image address). Shows on the post's card (blog list, home page) and in the picture card beside the title. Change it any time. Leave empty to use the category drawing."
         allowUpload
         defaultValue={v.image_url ?? ""}
         error={e.image_url}
@@ -152,8 +194,11 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
 
       <Field label="Post text" name="body" error={e.body}>
         <div className="grid gap-1 rounded-xl bg-wall p-3 text-xs leading-relaxed" id="body-help">
-          <p><b>Fix my text:</b> paste your notes with their links (and a &ldquo;Sources:&rdquo; list if you have one), then click it. Links become source numbers like [1] and go into the Sources box, YouTube and picture links become a video or photo, and headings and bullets are tidied. Your words stay the same. You can undo it.</p>
+          <p><b>Fix my text:</b> paste your notes with their links (and a &ldquo;Sources:&rdquo; list if you have one), then click it. It arranges it like the site&rsquo;s posts: an opening, ## headings, numbered steps (1. 2. 3.) and source numbers like [1] after each sentence, with the links moved into the Sources box. YouTube and picture links become a video or photo. Leftover marks like *stars*, a stray / or !!! are removed (it tells you what each was for). Your sentences stay word for word. You can undo it.</p>
           <p><b>A blank line</b> starts a new paragraph.</p>
+          <p><b>1. Short step title</b> on its own line (no full stop) gets the yellow number circle. Put its text under it, after a blank line.</p>
+          <p><b>**words**</b> makes them bold, like a money amount: **$5,050**.</p>
+          <p><b>- item</b> at the start of a line makes a bullet point with a yellow dot. Put each bullet on its own line.</p>
           <p><b>## My subheading</b> on its own line makes a subheading.</p>
           <p><b>[words to click](https://link)</b> makes a link. Use <b>/blog/post-name</b> for your own posts.</p>
           <p><b>![what the picture shows](https://picture-link)</b> on its own line adds a picture. Or click <b>Add photo</b> below to upload one from your computer: it goes where your cursor is.</p>
@@ -166,30 +211,25 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
             className="min-h-11 rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold hover:bg-ink hover:text-white transition-colors">
             📝 Use the post template
           </button>
-          <button type="button" onClick={fixText}
-            className="min-h-11 rounded-full bg-eucalyptus px-5 text-sm font-semibold text-white hover:bg-ink transition-colors">
-            Fix my text
+          <button type="button" onClick={fixText} disabled={arranging}
+            className="min-h-11 rounded-full bg-eucalyptus px-5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-60 transition-colors">
+            {arranging ? "Arranging…" : "Fix my text"}
           </button>
           <PhotoInsertButton textareaId="body" />
-          <button type="button" onClick={() => { readBoxes(); setShowLive((x) => !x); }} aria-expanded={showLive} aria-controls="live-preview"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold hover:bg-ink hover:text-white transition-colors">
-            <EyeIcon /> {showLive ? "Hide live preview" : "Live preview"}
-          </button>
         </div>
         <textarea id="body" name="body" defaultValue={v.body} rows={14} aria-describedby="body-help" className={`${inputClass} py-3 font-mono text-sm`} />
         {fixed && (
           <div aria-live="polite" className="grid gap-2 rounded-2xl bg-wall p-4 text-sm">
-            <p className="font-semibold">Fixed. Check the Post text and Sources boxes, then Save:</p>
+            <p className="font-semibold">{arranging ? "Links fixed. Now arranging the headings and numbered steps (about 20 seconds)…" : "Fixed. Check the Post text and Sources boxes, then Save:"}</p>
             <ul className="grid list-disc gap-1 pl-5">
               {fixed.changes.map((c) => <li key={c}>{c}</li>)}
             </ul>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={undoFix} className="font-semibold underline underline-offset-4 hover:text-brick-text">Undo the fix</button>
+              <button type="button" onClick={undoFix} disabled={arranging} className="font-semibold underline underline-offset-4 hover:text-brick-text">Undo the fix</button>
               <button type="button" onClick={() => setFixed(null)} className="underline underline-offset-4">Close</button>
             </div>
           </div>
         )}
-        {showLive && <LivePreview title={text.title} summary={text.summary} body={text.body} />}
       </Field>
 
       <Field label="Sources (one per line, in the order of their numbers)" name="sources" error={e.sources}>
@@ -260,23 +300,6 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
         {pending ? "Saving…" : "Save post"}
       </button>
     </form>
-  );
-}
-
-// The post text as readers will see it, updated as you type (nothing is saved or published).
-// Finds, sources and "Keep reading" show on the full Preview page after you save.
-function LivePreview({ title, summary, body }: { title: string; summary: string; body: string }) {
-  return (
-    <section id="live-preview" aria-label="Live preview" className="grid gap-4 rounded-2xl border-[1.5px] border-dashed border-eucalyptus bg-background p-5">
-      <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-eucalyptus">
-        <EyeIcon /> Live preview · updates as you type · not saved yet
-      </p>
-      {title.trim() && <h2 className="text-[28px] font-extrabold leading-[1.1]">{title}</h2>}
-      {summary.trim() && <p className="text-lg leading-relaxed">{summary}</p>}
-      <div className="grid gap-4 leading-relaxed">
-        {body.trim() ? <RichText body={body} /> : <p className="text-sm text-ink/60">Start typing the post text above to see it here.</p>}
-      </div>
-    </section>
   );
 }
 

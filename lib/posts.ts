@@ -112,18 +112,6 @@ export async function getPostItems(postId: number): Promise<Item[]> {
   return rows as Item[];
 }
 
-// "Nov 17, 2026"
-export function formatDate(value: string | Date): string {
-  return new Date(value).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-// About 200 words a minute, never less than 1
-export function readMinutes(body: string): number {
-  const words = body.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 200));
-}
+// formatDate and readMinutes live in lib/post-format.ts (no database code, so the browser can use them)
+export { formatDate, readMinutes } from "@/lib/post-format";
 

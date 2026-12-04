@@ -48,7 +48,7 @@ async function EditPost({ params, searchParams }: Props) {
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white hover:bg-eucalyptus transition-colors">
           <EyeIcon /> Preview<span className="sr-only"> (opens in a new tab)</span>
         </Link>
-        <span>See it exactly as readers will. Save first: the preview shows the last saved version.</span>
+        <span>See it exactly as readers will. It opens in a new tab and changes live as you type here. Save to keep your changes.</span>
       </p>
       <PostForm post={post} items={items} />
 

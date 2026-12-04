@@ -164,7 +164,7 @@ async function fernPlan(month, unfinished) {
     "notes: why this topic fits the month, then 'Facts to source:' and the facts the post will need a real source for. Never state a number as fact.",
   ].filter(Boolean).join("\n");
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env("GEMINI_MODEL") || "gemini-2.5-flash"}:generateContent`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env("GEMINI_MODEL") || "gemini-3.5-flash-lite"}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.7 } }),

@@ -5,7 +5,7 @@
 // are real search results, never links the AI typed out itself.
 import "server-only";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 // Not allowed as sources (your rule: brand sites, retailer listings, well-known publications, your own testing)
 const NOT_ALLOWED = /(^|\.)(reddit|quora|pinterest|youtube|youtu|tiktok|facebook|instagram|x|twitter|threads|medium|wikipedia|wikihow|blogspot|wordpress|tumblr|substack|linkedin|lemon8-app|fandom)\.(com|be|org|net)$/i;
@@ -113,6 +113,30 @@ export async function chat(system: string, turns: { role: "user" | "model"; text
       generationConfig: { temperature: 0.8, maxOutputTokens: 800 },
     }),
     signal: AbortSignal.timeout(60000),
+  });
+  const data = (await res.json().catch(() => ({}))) as RawResponse;
+  if (!res.ok) {
+    if (res.status === 429) throw new Error("Gemini's free daily limit is used up. Try again tomorrow.");
+    throw new Error(`Gemini said no (${res.status}).`);
+  }
+  const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  if (!text) throw new Error("Gemini sent back an empty answer. Try again.");
+  return text;
+}
+
+// One plain request with no web search, for longer answers (e.g. arranging a post's layout).
+export async function write(system: string, prompt: string, temperature = 0.2): Promise<string> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("No Gemini key yet. Add GEMINI_API_KEY to the website's settings (see scripts/village/README.md).");
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature, maxOutputTokens: 8192 },
+    }),
+    signal: AbortSignal.timeout(90000),
   });
   const data = (await res.json().catch(() => ({}))) as RawResponse;
   if (!res.ok) {
