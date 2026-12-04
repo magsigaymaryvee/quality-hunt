@@ -4,8 +4,7 @@ import Link from "next/link";
 import CategoryArt from "@/components/CategoryArt";
 import PostCard from "@/components/PostCard";
 import { ProductMini } from "@/components/ProductSpotlight";
-import { getSpotlightProduct, type Product } from "@/lib/products";
-import { FREE_GIFT_LIST_URL } from "@/lib/shops";
+import { FREE_GIFT_LIST, getSpotlightProduct, type Product } from "@/lib/products";
 import { SOCIAL } from "@/lib/site";
 import {
   CATEGORY_LABELS,
@@ -169,24 +168,8 @@ function Sidebar({ product }: { product: Product | null }) {
         </Link>
       </div>
 
-      {product ? (
-        // the product ticked in admin → Products
-        <div data-reveal><ProductMini product={product} /></div>
-      ) : (
-      <div data-reveal className="rounded-3xl bg-mustard-soft p-6 grid gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider">Free printable</p>
-        <h2 className="text-xl font-extrabold">Christmas Gift List</h2>
-        <p className="text-sm">One page for every person, gift and budget.</p>
-        <a
-          href={FREE_GIFT_LIST_URL}
-          target="_blank"
-          rel="noopener"
-          className="inline-flex items-center justify-center min-h-11 rounded-full bg-ink text-white text-sm font-semibold hover:bg-eucalyptus transition-colors"
-        >
-          Send it to me<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-      </div>
-      )}
+      {/* the yellow box product (admin → Posts → Yellow box), or the free gift list: same design either way */}
+      <div data-reveal><ProductMini product={product ?? FREE_GIFT_LIST} /></div>
 
       {SOCIAL.pinterest && (
         <a

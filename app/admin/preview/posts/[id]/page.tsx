@@ -12,7 +12,7 @@ import EyeIcon from "@/components/admin/EyeIcon";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminPost, postStatusLabel } from "@/lib/admin-posts";
 import { getPostItems, getRelatedPosts, type Post } from "@/lib/posts";
-import { getProductForPost, getPublishedProducts, getSpotlightProduct } from "@/lib/products";
+import { getProductsForPost, getPublishedProducts, getSpotlightProduct } from "@/lib/products";
 
 export const metadata: Metadata = {
   title: "Preview",
@@ -36,8 +36,8 @@ async function Preview({ params }: Props) {
   if (!post) notFound();
 
   const asPost: Post = post; // same fields the real page uses
-  const [items, related, product, products, siteProduct] = await Promise.all([
-    getPostItems(post.id), getRelatedPosts(asPost), getProductForPost(post.product_id), getPublishedProducts(), getSpotlightProduct()]);
+  const [items, related, links, products, siteProduct] = await Promise.all([
+    getPostItems(post.id), getRelatedPosts(asPost), getProductsForPost(post.id), getPublishedProducts(), getSpotlightProduct()]);
   const status = postStatusLabel(post);
   const hiddenFinds = post.item_ids.length - items.length;
 
@@ -53,8 +53,8 @@ async function Preview({ params }: Props) {
           <Link href={`/admin/posts/${post.id}`} className="ml-auto font-semibold underline underline-offset-4">← Back to editing</Link>
         </div>
       </div>
-      <LivePostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL} product={product} products={products} siteProduct={siteProduct}>
-        <PostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL} product={product} />
+      <LivePostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL} shown={links} products={products} siteProduct={siteProduct}>
+        <PostArticle post={asPost} items={items} related={related} siteUrl={SITE_URL} products={links} />
       </LivePostArticle>
     </>
   );

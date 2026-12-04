@@ -13,7 +13,17 @@ export default function ProductSpotlight({ product }: { product: Product }) {
           <img src={product.image_url} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-white object-cover shadow-md" />
         </div>
       ) : (
-        <span className="hidden md:block" />
+        // no picture yet: a little printable page, like the free gift list always had
+        <div aria-hidden="true" className="qh-float hidden h-36 w-28 content-start gap-2 rounded-xl bg-white p-3 shadow-sm md:grid"
+          style={{ "--qh-tilt": "-3deg" } as React.CSSProperties}>
+          <span className="h-2 w-16 rounded bg-brick" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm border border-eucalyptus" />
+              <span className="h-1.5 flex-1 rounded bg-floor" />
+            </span>
+          ))}
+        </div>
       )}
       <div className="relative grid gap-2">
         <p className="text-xs font-semibold uppercase tracking-wider">{labelText(product)}</p>

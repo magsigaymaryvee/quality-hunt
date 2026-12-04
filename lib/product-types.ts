@@ -2,6 +2,7 @@
 // Your products and affiliate links, as the site shows them. NO database code, so the browser can use it too.
 // The site only shows them and links out: buying, paying and downloading all happen on the other shop's site.
 import { checkAmazonLink } from "@/lib/amazon";
+import { FREE_GIFT_LIST_URL } from "@/lib/shops";
 
 export type Shop = "etsy" | "gumroad" | "amazon" | "other";
 export const SHOP_NAMES: Record<Shop, string> = { etsy: "Etsy", gumroad: "Gumroad", amazon: "Amazon", other: "Other shop (affiliate link)" };
@@ -18,6 +19,7 @@ export type Product = {
   label: string | null;
   button: string | null;
   nav_text?: string | null; // short words for the navbar button
+  post_only?: boolean; // made inside one blog post: not on the Shop page or in the product lists
   spotlight: boolean;
   position: number;
   status: "draft" | "published";
@@ -85,3 +87,11 @@ export type NavButton = { label: string; url: string; sponsored: boolean; extern
 export function navButtonFor(p: Product): NavButton {
   return { label: navText(p), url: p.url, sponsored: isAffiliate(p), external: true };
 }
+
+// What the yellow box shows until you pick a product (admin → Products & links): the free gift list,
+// drawn with the same box design as your products so every box on the site looks alike
+export const FREE_GIFT_LIST: Product = {
+  id: 0, name: "Christmas Gift List", blurb: "One page for every person, gift and budget. Type or print.",
+  price: "Free", shop: "gumroad", url: FREE_GIFT_LIST_URL, image_url: null, label: "Free printable",
+  button: "Send it to me", spotlight: true, position: 0, status: "published",
+};

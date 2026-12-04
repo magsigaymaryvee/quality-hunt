@@ -6,17 +6,18 @@ import { listPosts, postStatusLabel } from "@/lib/admin-posts";
 import AdminHeader from "@/components/admin/AdminHeader";
 import StatusPill from "@/components/admin/StatusPill";
 import { CATEGORY_LABELS, CATEGORY_TEXT } from "@/lib/posts";
+import SiteBoxForm from "@/components/admin/SiteBoxForm";
+import { getNavSettings, listProducts } from "@/lib/products";
 
-export default function PostsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+type Search = { deleted?: string; settings?: string; problem?: string };
+
+export default function PostsPage({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <div className="grid gap-6">
       <AdminHeader eyebrow="Blog" title="Posts" action={{ href: "/admin/posts/new", label: "Write a post" }} />
-      <Link href="/admin/products"
-        className="group flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-mustard-soft p-4 text-sm transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-md">
-        <b className="text-[15px]">The yellow box and the navbar button</b>
-        <span>Pick the product or affiliate link in the yellow box (each post can pick its own in its editor), and set the navbar button separately.</span>
-        <span className="ml-auto font-semibold text-eucalyptus">Products &amp; links <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></span>
-      </Link>
+      <Suspense fallback={null}>
+        <BoxSettings searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={null}>
         <DeletedNote searchParams={searchParams} />
       </Suspense>
@@ -70,7 +71,40 @@ async function PostTable() {
   );
 }
 
-async function DeletedNote({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+// The yellow box and the navbar button, right here on the blog's admin page (the same form as on Products & links)
+async function BoxSettings({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireAdmin();
+  const { settings, problem } = await searchParams;
+  let products;
+  try { products = await listProducts(); } catch { return null; }
+  const nav = await getNavSettings();
+  const boxId = products.find((p) => p.spotlight && p.status === "published")?.id ?? null;
+  return (
+    <div className="grid gap-3">
+      {settings && <p role="status" className="rounded-2xl bg-wall p-4 font-semibold">✓ Saved. The yellow box and the navbar button are updated on the site.</p>}
+      {problem && <p role="alert" className="rounded-2xl bg-white p-4 font-semibold text-brick-text">Not saved: {problem === "product" ? "pick which product the navbar button should show." : problem === "url" ? "the button link must start with https:// (or be a page here, like /shop)." : "add both the button words and the link."}</p>}
+      <details open={Boolean(settings || problem)} className="group rounded-3xl bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 md:px-7 [&::-webkit-details-marker]:hidden">
+          <span className="grid gap-0.5">
+            <b className="text-[18px] font-extrabold">Yellow box and navbar button</b>
+            <span className="text-sm text-ink/70">
+              Box now: {products.find((p) => p.id === boxId)?.name ?? "the free gift list"} · Navbar button: {nav.mode === "hidden" ? "hidden" : nav.mode === "product" ? products.find((p) => p.id === nav.productId)?.name ?? "a product" : nav.label}
+            </span>
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 transition-transform duration-300 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        </summary>
+        <div className="border-t border-floor">
+          <SiteBoxForm products={products} boxId={boxId} nav={nav} back="/admin/posts" flat />
+          <p className="px-5 pb-5 text-sm md:px-7">
+            Add or edit products and affiliate links under <Link href="/admin/products" className="font-semibold text-eucalyptus underline underline-offset-4">Products &amp; links</Link>.
+          </p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+async function DeletedNote({ searchParams }: { searchParams: Promise<Search> }) {
   const { deleted } = await searchParams;
   if (!deleted) return null;
   return <p role="status" className="rounded-2xl bg-wall p-4 font-semibold">✓ Deleted. The post is gone from the website and the database.</p>;

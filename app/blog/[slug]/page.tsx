@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import PostArticle from "@/components/PostArticle";
 import { SITE_URL } from "@/lib/site";
 import { getPostBySlug, getPostItems, getRelatedPosts } from "@/lib/posts";
-import { getProductForPost } from "@/lib/products";
+import { getProductsForPost } from "@/lib/products";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -25,6 +25,6 @@ async function PostContent({ params }: Props) {
   const post = await getPostBySlug(slug);
   if (!post) notFound(); // missing, draft or not yet scheduled → 404
 
-  const [items, related, product] = await Promise.all([getPostItems(post.id), getRelatedPosts(post), getProductForPost(post.product_id)]);
-  return <PostArticle post={post} items={items} related={related} siteUrl={SITE_URL} product={product} />;
+  const [items, related, products] = await Promise.all([getPostItems(post.id), getRelatedPosts(post), getProductsForPost(post.id)]);
+  return <PostArticle post={post} items={items} related={related} siteUrl={SITE_URL} products={products} />;
 }

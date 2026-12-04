@@ -10,9 +10,11 @@ type Props = {
   products: Product[];
   boxId: number | null;
   nav: { mode: NavMode; productId: number | null; label: string; url: string };
+  back?: string; // the admin page to come back to after saving
+  flat?: boolean; // inside another card: no card of its own
 };
 
-export default function SiteBoxForm({ products, boxId, nav }: Props) {
+export default function SiteBoxForm({ products, boxId, nav, back = "/admin/products", flat = false }: Props) {
   const [mode, setMode] = useState<NavMode>(nav.mode);
   const [box, setBox] = useState(String(boxId ?? ""));
   const [navLabel, setNavLabel] = useState(nav.label);
@@ -28,7 +30,8 @@ export default function SiteBoxForm({ products, boxId, nav }: Props) {
     : pickedNav ? navText(pickedNav) : "…";
 
   return (
-    <form action={saveSiteBox} className="grid gap-6 rounded-3xl bg-white p-5 md:p-7">
+    <form action={saveSiteBox} className={`grid gap-6 p-5 md:p-7 ${flat ? "" : "rounded-3xl bg-white"}`}>
+      <input type="hidden" name="back" value={back} />
       <div className="grid gap-2">
         <h2 className="text-[20px] font-extrabold">The yellow box (site-wide)</h2>
         <p className="text-sm">

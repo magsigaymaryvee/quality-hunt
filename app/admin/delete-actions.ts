@@ -36,7 +36,11 @@ export async function deletePost(formData: FormData) {
   // A planned article that became this post goes back to "idea" (the post it pointed to is gone)
   await db`update content_plan set status = 'idea' where post_id = ${id}`;
   // Its finds list goes with it (post_items is deleted along with the post)
+  // Links made just for this post go with it (ones from Products & links stay)
+  const own = await db`select sp.id from post_products pp join shop_products sp on sp.id = pp.product_id
+    where pp.post_id = ${id} and sp.post_only`.catch(() => []);
   const [post] = await db`delete from posts where id = ${id} returning slug`;
+  if (own.length > 0) await db`delete from shop_products where post_only and id = any(${own.map((r) => r.id as number)})`;
   await removeUnusedImages();
   refreshSite();
   if (post?.slug) revalidatePath(`/blog/${post.slug}`);

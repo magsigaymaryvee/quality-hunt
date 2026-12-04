@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import PostForm from "@/components/PostForm";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
-import { getAdminPost, listItemChoices, listProductChoices, postStatusLabel } from "@/lib/admin-posts";
+import { getAdminPost, getPostBoxes, listItemChoices, listProductChoices, postStatusLabel } from "@/lib/admin-posts";
 import DeleteBox from "@/components/admin/DeleteBox";
 import EyeIcon from "@/components/admin/EyeIcon";
 import { deletePost } from "@/app/admin/delete-actions";
@@ -29,7 +29,7 @@ async function EditPost({ params, searchParams }: Props) {
   const { saved } = await searchParams;
   const post = await getAdminPost(Number(id) || 0);
   if (!post) notFound();
-  const [items, products] = await Promise.all([listItemChoices(), listProductChoices()]);
+  const [items, products, boxes] = await Promise.all([listItemChoices(), listProductChoices(), getPostBoxes(post.id)]);
   const status = postStatusLabel(post);
 
   return (
@@ -50,7 +50,7 @@ async function EditPost({ params, searchParams }: Props) {
         </Link>
         <span>See it exactly as readers will. It opens in a new tab and changes live as you type here. Save to keep your changes.</span>
       </p>
-      <PostForm post={post} items={items} products={products} />
+      <PostForm post={post} items={items} products={products} boxes={boxes} />
 
       <DeleteBox action={deletePost} id={post.id} what="post" name={post.title}
         notes={[

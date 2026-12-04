@@ -2,6 +2,7 @@
 // The admin's database questions about posts (drafts included).
 import { sql } from "@/lib/db";
 import type { Category } from "@/lib/posts";
+import { emptyBox, type BoxRow } from "@/lib/product-schema";
 
 export type AdminPost = {
   id: number;
@@ -38,11 +39,26 @@ export async function getAdminPost(id: number): Promise<AdminPost | null> {
 }
 
 // Every item, so you can tick which ones go in a post
+// A post's saved links for its yellow box, as the editor shows them (lib/product-schema.ts)
+export async function getPostBoxes(postId: number): Promise<BoxRow[]> {
+  try {
+    const rows = await sql()`
+      select sp.* from post_products pp join shop_products sp on sp.id = pp.product_id
+      where pp.post_id = ${postId} order by pp.position`;
+    return rows.map((p) => p.post_only
+      ? { kind: "new" as const, product_id: "", id: String(p.id), shop: p.shop, store_name: p.store_name ?? "", name: p.name,
+          blurb: p.blurb, price: p.price, url: p.url, image_url: p.image_url ?? "", label: p.label ?? "", button: p.button ?? "" }
+      : { ...emptyBox("pick"), product_id: String(p.id) });
+  } catch {
+    return [];
+  }
+}
+
 // The products and affiliate links a post can pick for its yellow box (empty before db/week-24.sql)
 export type ProductChoice = { id: number; name: string; status: string; shop: string; store_name: string | null; spotlight: boolean };
 export async function listProductChoices(): Promise<ProductChoice[]> {
   try {
-    const rows = await sql()`select id, name, status, shop, store_name, spotlight from shop_products order by position, id desc`;
+    const rows = await sql()`select id, name, status, shop, store_name, spotlight from shop_products where not post_only order by position, id desc`;
     return rows as ProductChoice[];
   } catch {
     return [];

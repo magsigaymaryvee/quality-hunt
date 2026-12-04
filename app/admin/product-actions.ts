@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { checkImageUrl } from "@/lib/links";
 import { checkProductLink } from "@/lib/product-types";
+import { ProductFieldsSchema } from "@/lib/product-schema";
 import { removeUnusedImages, saveUploadedImage } from "@/lib/uploads";
 
 export type ProductFormState = {
@@ -18,17 +19,8 @@ export type ProductFormState = {
   attempt?: number;
 };
 
-const ProductSchema = z.object({
-  name: z.string().trim().min(2, "Give the product a name.").max(80, "Keep the name under 80 characters."),
-  blurb: z.string().trim().min(10, "Say what it is in a sentence or two.").max(220, "Keep it under 220 characters."),
-  price: z.string().trim().min(1, 'Add the price as you want it shown, like "$4.99" or "Free".').max(20, "Keep the price short."),
-  shop: z.enum(["etsy", "gumroad", "amazon", "other"], "Pick the shop."),
-  store_name: z.string().trim().max(40, "Keep the shop name under 40 characters.").default(""),
+const ProductSchema = ProductFieldsSchema.extend({
   nav_text: z.string().trim().max(24, "Keep the navbar words under 24 characters.").default(""),
-  url: z.string().trim().min(1, "Paste the product's link."),
-  image_url: z.string().trim().max(1000, "That picture link is too long.").default(""),
-  label: z.string().trim().max(30, "Keep the label under 30 characters.").default(""),
-  button: z.string().trim().max(30, "Keep the button words under 30 characters.").default(""),
   position: z.coerce.number().int().min(0).max(999).default(0),
   status: z.enum(["draft", "published"]),
 });
@@ -121,7 +113,8 @@ export async function saveSiteBox(formData: FormData) {
   if (mode === "product" && !productId) problem = "product";
   if (mode === "link" && url && !/^(https:\/\/[^\s]+|\/[^\s]*)$/.test(url)) problem = "url";
   if (mode === "link" && (!label || !url)) problem = "link";
-  if (problem) redirect(`/admin/products?problem=${problem}`);
+  const back = formData.get("back") === "/admin/posts" ? "/admin/posts" : "/admin/products";
+  if (problem) redirect(`${back}?problem=${problem}`);
 
   const save = (key: string, value: string) => db`
     insert into site_settings (key, value) values (${key}, ${value})
@@ -132,5 +125,5 @@ export async function saveSiteBox(formData: FormData) {
   if (url) await save("nav_url", url);
 
   refreshSite();
-  redirect("/admin/products?settings=1");
+  redirect(`${back}?settings=1`);
 }

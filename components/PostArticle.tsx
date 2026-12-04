@@ -10,7 +10,6 @@
 import Link from "next/link";
 import Button from "@/components/Button";
 import CategoryArt from "@/components/CategoryArt";
-import GiftListBand from "@/components/GiftListBand";
 import ItemCard from "@/components/ItemCard";
 import PostCard from "@/components/PostCard";
 import ProductSpotlight, { ProductMini } from "@/components/ProductSpotlight";
@@ -21,7 +20,7 @@ import { parseSources } from "@/lib/sources";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { formatDate, readMinutes } from "@/lib/post-format";
 import type { Item, Post } from "@/lib/posts";
-import type { Product } from "@/lib/product-types";
+import { FREE_GIFT_LIST, type Product } from "@/lib/product-types";
 
 // Small line icons (no emoji), drawn like the rest of the site's icons
 function Icon({ d }: { d: string }) {
@@ -37,10 +36,13 @@ const CHECK = "M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z";
 
 // No database code in here or in what it uses: the admin Preview also draws it in the browser, live while you type.
 // siteUrl = SITE_URL from lib/site (passed in, because the browser can't read the server's settings).
-// product = the one in the big yellow box: the post's own pick, else the site-wide one (admin → Products & links);
-// none → the free gift list as before.
-export default function PostArticle({ post, items, related, siteUrl, product = null }:
-  { post: Post; items: Item[]; related: Post[]; siteUrl: string; product?: Product | null }) {
+// products = the post's links in order (the first goes in the big yellow box, all of them beside "Save it for
+// later"), else the site-wide yellow box product; none → the free gift list, drawn the same way.
+export default function PostArticle({ post, items, related, siteUrl, products = [] }:
+  { post: Post; items: Item[]; related: Post[]; siteUrl: string; products?: Product[] }) {
+  const boxes = products.length > 0 ? products : [FREE_GIFT_LIST]; // same design either way
+  const [box, ...more] = boxes;
+  const cards = boxes.map((p) => <ProductMini key={p.id} product={p} />);
   const headings = postHeadings(post.body); // ## subheadings and numbered step titles
   // only well-formed sources are shown (a bad link is left out rather than shown broken)
   const sources = parseSources(post.sources ?? "").sources.filter((s) => {
@@ -52,7 +54,7 @@ export default function PostArticle({ post, items, related, siteUrl, product = n
   const postUrl = `${siteUrl}/blog/${post.slug}`;
   const pinUrl = `https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(postUrl)}&description=${encodeURIComponent(post.title)}`;
   const hasToc = headings.length >= 2;
-  const hasSide = hasToc || Boolean(product); // the side column on wide screens
+  const hasSide = true; // the side column on wide screens: contents (if any), share, and the product
 
   return (
     <article className="mx-auto max-w-6xl px-4 md:px-6 py-8 md:py-12 grid gap-10">
@@ -133,19 +135,20 @@ export default function PostArticle({ post, items, related, siteUrl, product = n
           <div data-reveal className={`grid gap-4 rounded-3xl bg-wall p-5 md:p-7 ${hasSide ? "lg:hidden" : ""}`}>
             <p className="text-[18px] font-extrabold">Found this useful? Save it for later.</p>
             <ShareButtons pinUrl={pinUrl} postUrl={postUrl} />
-            {product && <ProductMini product={product} />}
+            {cards}
           </div>
         </div>
 
         {hasSide && (
-          <aside className="sticky top-24 hidden gap-4 lg:grid">
+          <aside className="sticky top-24 hidden max-h-[calc(100vh-7rem)] gap-4 overflow-y-auto overscroll-contain pb-2 lg:grid">
             {hasToc && <PostToc headings={headings} />}
             <div className="grid gap-3 rounded-3xl bg-wall p-5">
               <p className="font-extrabold">Save it for later</p>
               <ShareButtons pinUrl={pinUrl} postUrl={postUrl} />
             </div>
             {/* the product from the big yellow box, always in reach while reading */}
-            {product && <ProductMini product={product} />}
+            {boxes.length > 1 && <p className="-mb-2 px-1 text-xs font-semibold uppercase tracking-wider">Picks for this post</p>}
+            {cards}
           </aside>
         )}
       </div>
@@ -164,16 +167,14 @@ export default function PostArticle({ post, items, related, siteUrl, product = n
         </section>
       )}
 
-      {product ? (
-        <ProductSpotlight product={product} />
-      ) : (
-        <GiftListBand
-          eyebrow="Free printable"
-          title="Want the free Christmas Gift List?"
-          text="One page for every person, gift and budget."
-          showMockup={false}
-        />
-      )}
+      <div className="grid gap-4">
+        <ProductSpotlight product={box} />
+        {more.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {more.map((p) => <div key={p.id} data-reveal><ProductMini product={p} /></div>)}
+          </div>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/blog" className="group inline-flex min-h-11 items-center gap-2 font-semibold text-eucalyptus">

@@ -11,7 +11,7 @@ export * from "@/lib/product-types";
 export async function getPublishedProducts(): Promise<Product[]> {
   await connection();
   try {
-    const rows = await sql()`select * from shop_products where status = 'published' order by position, id desc`;
+    const rows = await sql()`select * from shop_products where status = 'published' and not post_only order by position, id desc`;
     return rows as Product[];
   } catch {
     return [];
@@ -23,7 +23,7 @@ export async function getSpotlightProduct(): Promise<Product | null> {
   await connection();
   try {
     const rows = await sql()`
-      select * from shop_products where status = 'published' and spotlight
+      select * from shop_products where status = 'published' and spotlight and not post_only
       order by position, id desc limit 1`;
     return (rows[0] as Product | undefined) ?? null;
   } catch {
@@ -31,19 +31,21 @@ export async function getSpotlightProduct(): Promise<Product | null> {
   }
 }
 
-// The yellow box on one blog post: the product the post picked (if it's live), else the site-wide one
-export async function getProductForPost(productId: number | null | undefined): Promise<Product | null> {
-  if (productId) {
-    try {
-      const rows = await sql()`select * from shop_products where id = ${productId} and status = 'published'`;
-      if (rows[0]) return rows[0] as Product;
-    } catch { /* fall back to the site-wide one */ }
-  }
-  return getSpotlightProduct();
+// The links on one blog post, in your order: the ones the post picked or made (live ones only),
+// else the site-wide yellow box product. Empty = nothing picked anywhere (the free gift list shows).
+export async function getProductsForPost(postId: number): Promise<Product[]> {
+  try {
+    const rows = await sql()`
+      select sp.* from post_products pp join shop_products sp on sp.id = pp.product_id
+      where pp.post_id = ${postId} and sp.status = 'published' order by pp.position`;
+    if (rows.length > 0) return rows as Product[];
+  } catch { /* fall back to the site-wide one */ }
+  const site = await getSpotlightProduct();
+  return site ? [site] : [];
 }
 
 export async function listProducts(): Promise<Product[]> {
-  const rows = await sql()`select * from shop_products order by position, id desc`;
+  const rows = await sql()`select * from shop_products where not post_only order by position, id desc`;
   return rows as Product[];
 }
 

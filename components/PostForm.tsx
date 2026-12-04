@@ -4,6 +4,8 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { arrangePost } from "@/app/admin/draft-actions";
 import { savePost, type PostFormState } from "@/app/admin/post-actions";
 import type { AdminPost, ProductChoice } from "@/lib/admin-posts";
+import PostBoxList from "@/components/admin/PostBoxList";
+import { readBoxRows, type BoxRow } from "@/lib/product-schema";
 import ImageUrlField from "@/components/ImageUrlField";
 import { fixPost } from "@/lib/post-fixer";
 import { PREVIEW_CHANNEL, type LiveEdit } from "@/components/admin/LivePostArticle";
@@ -28,7 +30,9 @@ function toLocalInput(value: string | null): string {
 // plan = started from "This month": the title and category are filled in, and saving links the two
 type PlanStart = { id: number; title: string; category: string; notes?: string };
 
-export default function PostForm({ post, items, plan, products = [] }: { post?: AdminPost; items: Choice[]; plan?: PlanStart; products?: ProductChoice[] }) {
+// products = Products & links (to pick from); boxes = this post's saved links for its yellow box
+export default function PostForm({ post, items, plan, products = [], boxes = [] }:
+  { post?: AdminPost; items: Choice[]; plan?: PlanStart; products?: ProductChoice[]; boxes?: BoxRow[] }) {
   const [state, formAction, pending] = useActionState(savePost, start);
   const v = state.values ?? {
     title: post?.title ?? plan?.title ?? "",
@@ -40,12 +44,11 @@ export default function PostForm({ post, items, plan, products = [] }: { post?: 
     status: post?.status ?? "draft",
     publish_at: post?.publish_at ? new Date(post.publish_at).toISOString() : "",
     image_url: post?.image_url ?? "",
-    product_id: post?.product_id ? String(post.product_id) : "",
   };
   const picked = state.itemIds ?? post?.item_ids ?? [];
 
   return (
-    <Body key={state.attempt ?? 0} v={v} e={state.errors} picked={picked} items={items} products={products}
+    <Body key={state.attempt ?? 0} v={v} e={state.errors} picked={picked} items={items} products={products} boxes={state.boxes ?? boxes}
       message={state.message} formAction={formAction} pending={pending} postId={post?.id}
       checks={state.checks ?? []} planId={state.planId ?? plan?.id ?? null} planNotes={plan?.notes ?? ""} />
   );
@@ -57,6 +60,7 @@ type BodyProps = {
   picked: number[];
   items: Choice[];
   products: ProductChoice[];
+  boxes: BoxRow[];
   message: string;
   formAction: (formData: FormData) => void;
   pending: boolean;
@@ -66,7 +70,7 @@ type BodyProps = {
   planNotes: string;
 };
 
-function Body({ v, e, picked, items, products, message, formAction, pending, postId, checks, planId, planNotes }: BodyProps) {
+function Body({ v, e, picked, items, products, boxes, message, formAction, pending, postId, checks, planId, planNotes }: BodyProps) {
   const [localDate, setLocalDate] = useState(toLocalInput(v.publish_at || null));
   const [order, setOrder] = useState<number[]>(picked); // ticked items, in the order you ticked them
   // The post text and sources boxes stay "uncontrolled" (the photo button types into them),
@@ -86,7 +90,8 @@ function Body({ v, e, picked, items, products, message, formAction, pending, pos
   const sendToPreview = () => {
     if (!postId || !channel.current) return;
     const box = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? "";
-    const edit: LiveEdit = { type: "edit", id: postId, title: box("title"), summary: box("summary"), body: box("body"), sources: box("sources"), category: box("category"), image_url: coverNow(), product_id: box("product_id") };
+    const edit: LiveEdit = { type: "edit", id: postId, title: box("title"), summary: box("summary"), body: box("body"), sources: box("sources"), category: box("category"), image_url: coverNow(),
+      boxes: readBoxRows((k) => { const el = document.querySelector(`[name="${k}"]`) as HTMLInputElement | null; return el?.value ?? ""; }) };
     channel.current.postMessage(edit);
   };
   useEffect(() => {
@@ -268,7 +273,7 @@ function Body({ v, e, picked, items, products, message, formAction, pending, pos
         ))}
       </fieldset>
 
-      <ProductPick products={products} value={v.product_id ?? ""} error={e.product_id} />
+      <PostBoxList products={products} initial={boxes} errors={e} onChange={sendToPreview} />
 
       <fieldset className="grid gap-2 rounded-2xl bg-background p-4">
         <legend className="float-left mb-1 text-sm font-semibold">Status</legend>
@@ -308,28 +313,6 @@ function Body({ v, e, picked, items, products, message, formAction, pending, pos
 }
 
 // A live report under the Sources box: what's missing before this post can be published
-// Which product or affiliate link this post shows in its yellow box, its side card and the navbar button
-function ProductPick({ products, value, error }: { products: ProductChoice[]; value: string; error?: string }) {
-  const site = products.find((p) => p.spotlight && p.status === "published");
-  const shop = (p: ProductChoice) => (p.shop === "other" ? p.store_name || "other shop" : p.shop === "amazon" ? "Amazon" : p.shop === "etsy" ? "Etsy" : "Gumroad");
-  return (
-    <div className="grid gap-2 rounded-2xl bg-mustard-soft/50 p-4">
-      <label htmlFor="product_id" className="text-sm font-semibold">Yellow box for this post (also the small card beside &ldquo;Save it for later&rdquo;)</label>
-      <select id="product_id" name="product_id" defaultValue={value} className={inputClass}>
-        <option value="">Same as the rest of the site{site ? ` (now: ${site.name})` : " (now: the free gift list)"}</option>
-        {products.map((p) => (
-          <option key={p.id} value={p.id}>{p.name} · {shop(p)}{p.status !== "published" ? " (draft: won't show until published)" : ""}</option>
-        ))}
-      </select>
-      <p className="text-xs">
-        Pick a product that fits this post, like an Amazon find for a home post or your money planner for a money post.
-        Add new ones under <a href="/admin/products" target="_blank" className="underline">Products &amp; links<span className="sr-only"> (opens in a new tab)</span></a>.
-      </p>
-      {error && <p className="text-sm text-brick-text">{error}</p>}
-    </div>
-  );
-}
-
 function SourceCheck({ body, sources }: { body: string; sources: string }) {
   if (!body.trim() && !sources.trim()) return null;
   const problems = checkSources(body, sources);

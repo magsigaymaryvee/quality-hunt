@@ -9,6 +9,9 @@ import { checkImageUrl } from "@/lib/links";
 import { saveUploadedImage } from "@/lib/uploads";
 import { HANDS_ON_MARK, PUBLISH_CHECKS, checkSources, parseSources } from "@/lib/sources";
 import { checkCopying } from "@/lib/copy-check";
+import { checkProductLink } from "@/lib/product-types";
+import { ProductFieldsSchema, boxField, readBoxRows, type BoxRow } from "@/lib/product-schema";
+import { removeUnusedImages } from "@/lib/uploads";
 
 export type PostFormState = {
   errors: Record<string, string>;
@@ -16,6 +19,7 @@ export type PostFormState = {
   values?: Record<string, string>;
   itemIds?: number[];
   checks?: string[]; // checklist boxes you had ticked
+  boxes?: BoxRow[]; // the post's links, as you left them
   planId?: number | null;
   attempt?: number;
 };
@@ -32,7 +36,7 @@ const PostSchema = z.object({
   sources: z.string().trim().max(5000, "That's a lot of sources. Keep the list under 5,000 characters."),
 });
 
-const FIELDS = ["title", "slug", "category", "summary", "body", "status", "publish_at", "image_url", "sources", "product_id"];
+const FIELDS = ["title", "slug", "category", "summary", "body", "status", "publish_at", "image_url", "sources"];
 
 export async function savePost(prev: PostFormState, formData: FormData): Promise<PostFormState> {
   await requireAdmin(); // only you
@@ -97,8 +101,28 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
     else publishAt = date.toISOString();
   }
 
-  // The post's own product for the yellow box (empty = the site-wide one)
-  const productId = Number(raw.product_id) || null;
+  // The post's links for its yellow box (lib/product-schema.ts). A photo uploaded for one is saved straight away.
+  const boxes = readBoxRows((k) => String(formData.get(k) ?? ""));
+  for (const [i, row] of boxes.entries()) {
+    if (row.kind !== "new" || !row.image_url.startsWith("data:")) continue;
+    const saved = await saveUploadedImage(row.image_url);
+    if ("error" in saved) { errors[boxField(i, "image_url")] = saved.error; row.image_url = ""; }
+    else row.image_url = saved.url;
+  }
+  const boxData = boxes.map((row, i) => {
+    if (row.kind === "pick") {
+      if (!Number(row.product_id)) errors[boxField(i, "product_id")] = "Pick one, or remove this link.";
+      return null;
+    }
+    const checked = ProductFieldsSchema.safeParse(row);
+    if (!checked.success) for (const issue of checked.error.issues) errors[boxField(i, String(issue.path[0]))] ??= issue.message;
+    const linkError = checkProductLink(row.shop, row.url.trim());
+    if (linkError) errors[boxField(i, "url")] ??= linkError;
+    if (row.shop === "other" && !row.store_name.trim()) errors[boxField(i, "store_name")] ??= "Write the shop's name.";
+    const imageError = checkImageUrl(row.image_url.trim());
+    if (imageError) errors[boxField(i, "image_url")] ??= imageError;
+    return checked.success ? checked.data : null;
+  });
 
   const id = Number(formData.get("id")) || null; // empty = a new post
   const planId = Number(formData.get("plan_id")) || null; // started from "This month" → linked to that plan entry
@@ -110,13 +134,14 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
     if (taken.length > 0) errors.slug = "Another post already uses this link name. Change it a little.";
   }
 
-  if (productId) {
-    const found = await db`select id from shop_products where id = ${productId}`.catch(() => []);
-    if (found.length === 0) errors.product_id = "That product is gone. Pick another one.";
+  for (const [i, row] of boxes.entries()) {
+    if (row.kind !== "pick" || !Number(row.product_id)) continue;
+    const found = await db`select id from shop_products where id = ${Number(row.product_id)} and not post_only`.catch(() => []);
+    if (found.length === 0) errors[boxField(i, "product_id")] = "That one is gone from Products & links. Pick another.";
   }
 
   if (!parsed.success || Object.keys(errors).length > 0) {
-    return { errors, message: "Please fix the marked fields.", values: raw, itemIds, checks, planId, attempt: (prev.attempt ?? 0) + 1 };
+    return { errors, message: "Please fix the marked fields.", values: raw, itemIds, checks, boxes, planId, attempt: (prev.attempt ?? 0) + 1 };
   }
 
   const post = parsed.data;
@@ -125,12 +150,12 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
     await db`
       update posts set title = ${post.title}, slug = ${slug}, category = ${post.category},
         summary = ${post.summary}, body = ${post.body}, status = ${post.status},
-        publish_at = ${publishAt}, image_url = ${post.image_url || null}, sources = ${post.sources}, product_id = ${productId}, updated_at = now()
+        publish_at = ${publishAt}, image_url = ${post.image_url || null}, sources = ${post.sources}, updated_at = now()
       where id = ${postId}`;
   } else {
     const rows = await db`
-      insert into posts (title, slug, category, summary, body, status, publish_at, image_url, sources, product_id)
-      values (${post.title}, ${slug}, ${post.category}, ${post.summary}, ${post.body}, ${post.status}, ${publishAt}, ${post.image_url || null}, ${post.sources}, ${productId})
+      insert into posts (title, slug, category, summary, body, status, publish_at, image_url, sources)
+      values (${post.title}, ${slug}, ${post.category}, ${post.summary}, ${post.body}, ${post.status}, ${publishAt}, ${post.image_url || null}, ${post.sources})
       returning id`;
     postId = rows[0].id as number;
   }
@@ -146,6 +171,43 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
   await db`delete from post_items where post_id = ${postId}`;
   for (const [position, itemId] of itemIds.entries()) {
     await db`insert into post_items (post_id, item_id, position) values (${postId}, ${itemId}, ${position})`;
+  }
+
+  // The links: links made in this post are kept (updated) or added; the list is saved in your order;
+  // links made here that you removed are deleted.
+  const ownRows = await db`
+    select sp.id from post_products pp join shop_products sp on sp.id = pp.product_id
+    where pp.post_id = ${postId} and sp.post_only`;
+  const own = new Set(ownRows.map((r) => r.id as number));
+  const order: number[] = [];
+  for (const [i, row] of boxes.entries()) {
+    if (row.kind === "pick") { order.push(Number(row.product_id)); continue; }
+    const d = boxData[i]!;
+    const store = d.shop === "other" ? d.store_name : null;
+    const keepId = Number(row.id);
+    if (keepId && own.has(keepId)) {
+      await db`
+        update shop_products set name = ${d.name}, blurb = ${d.blurb}, price = ${d.price}, shop = ${d.shop}, store_name = ${store},
+          url = ${d.url}, image_url = ${d.image_url || null}, label = ${d.label || null}, button = ${d.button || null}
+        where id = ${keepId} and post_only`;
+      own.delete(keepId);
+      order.push(keepId);
+    } else {
+      const made = await db`
+        insert into shop_products (name, blurb, price, shop, store_name, url, image_url, label, button, status, post_only)
+        values (${d.name}, ${d.blurb}, ${d.price}, ${d.shop}, ${store}, ${d.url}, ${d.image_url || null}, ${d.label || null},
+                ${d.button || null}, 'published', true)
+        returning id`;
+      order.push(made[0].id as number);
+    }
+  }
+  await db`delete from post_products where post_id = ${postId}`;
+  for (const [position, productId] of [...new Set(order)].entries()) {
+    await db`insert into post_products (post_id, product_id, position) values (${postId}, ${productId}, ${position})`;
+  }
+  if (own.size > 0) {
+    await db`delete from shop_products where post_only and id = any(${[...own]})`;
+    await removeUnusedImages();
   }
 
   redirect(`/admin/posts/${postId}?saved=1`);
