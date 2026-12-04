@@ -9,6 +9,7 @@ const nav = [
   { href: "/admin/village", label: "Village", icon: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6" },
   { href: "/admin/posts", label: "Posts", icon: "M6 3h9l4 4v14H6V3Zm9 0v4h4M9 11h7M9 14h7M9 17h4" },
   { href: "/admin/items", label: "Items", icon: "M4 11V4h7l9 9-7 7-9-9Zm4-4h.01" },
+  { href: "/admin/products", label: "Products & links", icon: "M6 8h12l-1 12H7L6 8Zm3 0V6a3 3 0 0 1 6 0v2" },
   { href: "/admin/messages", label: "Messages", icon: "M4 6h16v12H4V6Zm0 0 8 7 8-7" },
 ];
 

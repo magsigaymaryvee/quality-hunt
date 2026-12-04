@@ -13,6 +13,7 @@ import CategoryArt from "@/components/CategoryArt";
 import GiftListBand from "@/components/GiftListBand";
 import ItemCard from "@/components/ItemCard";
 import PostCard from "@/components/PostCard";
+import ProductSpotlight, { ProductMini } from "@/components/ProductSpotlight";
 import RichText, { postHeadings } from "@/components/RichText";
 import { PostToc, ReadingProgress, ShareButtons } from "@/components/PostExtras";
 import { isAmazonHost } from "@/lib/amazon";
@@ -20,6 +21,7 @@ import { parseSources } from "@/lib/sources";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { formatDate, readMinutes } from "@/lib/post-format";
 import type { Item, Post } from "@/lib/posts";
+import type { Product } from "@/lib/product-types";
 
 // Small line icons (no emoji), drawn like the rest of the site's icons
 function Icon({ d }: { d: string }) {
@@ -35,7 +37,10 @@ const CHECK = "M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z";
 
 // No database code in here or in what it uses: the admin Preview also draws it in the browser, live while you type.
 // siteUrl = SITE_URL from lib/site (passed in, because the browser can't read the server's settings).
-export default function PostArticle({ post, items, related, siteUrl }: { post: Post; items: Item[]; related: Post[]; siteUrl: string }) {
+// product = the one in the big yellow box: the post's own pick, else the site-wide one (admin → Products & links);
+// none → the free gift list as before.
+export default function PostArticle({ post, items, related, siteUrl, product = null }:
+  { post: Post; items: Item[]; related: Post[]; siteUrl: string; product?: Product | null }) {
   const headings = postHeadings(post.body); // ## subheadings and numbered step titles
   // only well-formed sources are shown (a bad link is left out rather than shown broken)
   const sources = parseSources(post.sources ?? "").sources.filter((s) => {
@@ -47,6 +52,7 @@ export default function PostArticle({ post, items, related, siteUrl }: { post: P
   const postUrl = `${siteUrl}/blog/${post.slug}`;
   const pinUrl = `https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(postUrl)}&description=${encodeURIComponent(post.title)}`;
   const hasToc = headings.length >= 2;
+  const hasSide = hasToc || Boolean(product); // the side column on wide screens
 
   return (
     <article className="mx-auto max-w-6xl px-4 md:px-6 py-8 md:py-12 grid gap-10">
@@ -88,7 +94,7 @@ export default function PostArticle({ post, items, related, siteUrl }: { post: P
         </div>
       </header>
 
-      <div className={`grid gap-10 ${hasToc ? "lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start" : ""}`}>
+      <div className={`grid gap-10 ${hasSide ? "lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start" : ""}`}>
         <div className="grid min-w-0 max-w-3xl gap-10">
           {/* The hook, right under the title */}
           <p className="border-l-4 border-mustard pl-5 text-lg leading-relaxed md:text-xl">{post.summary}</p>
@@ -124,19 +130,22 @@ export default function PostArticle({ post, items, related, siteUrl }: { post: P
           )}
 
           {/* Share, at the end of the post (and in the side column on wide screens) */}
-          <div data-reveal className={`grid gap-3 rounded-3xl bg-wall p-5 md:p-7 ${hasToc ? "lg:hidden" : ""}`}>
+          <div data-reveal className={`grid gap-4 rounded-3xl bg-wall p-5 md:p-7 ${hasSide ? "lg:hidden" : ""}`}>
             <p className="text-[18px] font-extrabold">Found this useful? Save it for later.</p>
             <ShareButtons pinUrl={pinUrl} postUrl={postUrl} />
+            {product && <ProductMini product={product} />}
           </div>
         </div>
 
-        {hasToc && (
+        {hasSide && (
           <aside className="sticky top-24 hidden gap-4 lg:grid">
-            <PostToc headings={headings} />
+            {hasToc && <PostToc headings={headings} />}
             <div className="grid gap-3 rounded-3xl bg-wall p-5">
               <p className="font-extrabold">Save it for later</p>
               <ShareButtons pinUrl={pinUrl} postUrl={postUrl} />
             </div>
+            {/* the product from the big yellow box, always in reach while reading */}
+            {product && <ProductMini product={product} />}
           </aside>
         )}
       </div>
@@ -155,12 +164,16 @@ export default function PostArticle({ post, items, related, siteUrl }: { post: P
         </section>
       )}
 
-      <GiftListBand
-        eyebrow="Free printable"
-        title="Want the free Christmas Gift List?"
-        text="One page for every person, gift and budget."
-        showMockup={false}
-      />
+      {product ? (
+        <ProductSpotlight product={product} />
+      ) : (
+        <GiftListBand
+          eyebrow="Free printable"
+          title="Want the free Christmas Gift List?"
+          text="One page for every person, gift and budget."
+          showMockup={false}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/blog" className="group inline-flex min-h-11 items-center gap-2 font-semibold text-eucalyptus">

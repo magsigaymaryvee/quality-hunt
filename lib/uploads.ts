@@ -56,6 +56,7 @@ export async function removeUnusedImages(): Promise<number> {
       and not exists (select 1 from posts p
         where p.image_url = '/api/images/' || u.id or p.body ~ ('/api/images/' || u.id || '([^0-9]|$)'))
       and not exists (select 1 from items i where i.image_url = '/api/images/' || u.id)
+      and not exists (select 1 from shop_products pr where pr.image_url = '/api/images/' || u.id)
     returning u.id`;
   return rows.length;
 }

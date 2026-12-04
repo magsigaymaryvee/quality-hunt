@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import PostForm from "@/components/PostForm";
 import AdminHeader from "@/components/admin/AdminHeader";
 import { requireAdmin } from "@/lib/auth";
-import { listItemChoices } from "@/lib/admin-posts";
+import { listItemChoices, listProductChoices } from "@/lib/admin-posts";
 import { getPlanItem } from "@/lib/plan";
 
 type Props = { searchParams: Promise<{ plan?: string }> };
@@ -23,7 +23,7 @@ export default function NewPostPage({ searchParams }: Props) {
 async function NewPost({ searchParams }: Props) {
   await requireAdmin();
   const planId = Number((await searchParams).plan) || 0;
-  const [items, planned] = await Promise.all([listItemChoices(), planId ? getPlanItem(planId) : null]);
+  const [items, planned, products] = await Promise.all([listItemChoices(), planId ? getPlanItem(planId) : null, listProductChoices()]);
   const plan = planned ? { id: planned.id, title: planned.title, category: planned.category, notes: planned.notes } : undefined;
-  return <PostForm items={items} plan={plan} />;
+  return <PostForm items={items} plan={plan} products={products} />;
 }

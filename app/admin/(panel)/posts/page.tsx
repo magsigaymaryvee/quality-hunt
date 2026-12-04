@@ -11,6 +11,12 @@ export default function PostsPage({ searchParams }: { searchParams: Promise<{ de
   return (
     <div className="grid gap-6">
       <AdminHeader eyebrow="Blog" title="Posts" action={{ href: "/admin/posts/new", label: "Write a post" }} />
+      <Link href="/admin/products"
+        className="group flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-mustard-soft p-4 text-sm transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-md">
+        <b className="text-[15px]">The yellow box and the navbar button</b>
+        <span>Pick the product or affiliate link in the yellow box (each post can pick its own in its editor), and set the navbar button separately.</span>
+        <span className="ml-auto font-semibold text-eucalyptus">Products &amp; links <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></span>
+      </Link>
       <Suspense fallback={null}>
         <DeletedNote searchParams={searchParams} />
       </Suspense>

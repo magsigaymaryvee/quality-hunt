@@ -6,6 +6,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { STUDIO_OPEN } from "@/lib/features";
 import { FREE_GIFT_LIST_URL } from "@/lib/shops";
+import type { NavButton } from "@/lib/product-types";
+
+// Before your settings load (and if the database can't be reached): the free gift list, as always
+const DEFAULT_BUTTON: NavButton = { label: "Free gift list", url: FREE_GIFT_LIST_URL, sponsored: false, external: true };
 
 const allLinks = [
   { href: "/", label: "Home" },
@@ -19,7 +23,9 @@ const allLinks = [
 // Style Studio is paused, so its link hides until STUDIO_OPEN is true
 const links = allLinks.filter((link) => STUDIO_OPEN || link.href !== "/style-studio");
 
-export default function Header() {
+// button = from admin → Products & links → Navbar button (components/HeaderLoader.tsx). null = no button.
+export default function Header({ button = DEFAULT_BUTTON }: { button?: NavButton | null }) {
+  const cta = button;
   const [open, setOpen] = useState(false); // is the phone menu open?
   const pathname = usePathname() ?? "/";
   const isCurrent = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -80,14 +86,17 @@ export default function Header() {
             </ul>
           </nav>
 
+          {cta && (
           <a
-            href={FREE_GIFT_LIST_URL}
-            target="_blank"
-            rel="noopener"
+            href={cta.url}
+            target={cta.external ? "_blank" : undefined}
+            rel={cta.external ? (cta.sponsored ? "sponsored noopener" : "noopener") : undefined}
             className="hidden sm:inline-flex items-center min-h-11 px-5 rounded-full bg-mustard font-semibold text-ink text-[15px] hover:bg-mustard-soft transition-[background-color,translate,box-shadow,scale] duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[.97]"
           >
-            Free gift list<span className="sr-only"> (opens in a new tab)</span>
+            <span className="max-w-[16rem] truncate">{cta.label}</span>
+            {cta.external && <span className="sr-only"> (opens in a new tab)</span>}
           </a>
+          )}
 
           <button
             type="button"

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Button from "@/components/Button";
 import CategoryArt from "@/components/CategoryArt";
-import GiftListBand from "@/components/GiftListBand";
+import SpotlightBox from "@/components/SpotlightBox";
 import ItemCard from "@/components/ItemCard";
 import PostCard from "@/components/PostCard";
 import ShopDoors from "@/components/ShopDoors";
@@ -130,7 +130,10 @@ export default function Home() {
           </Suspense>
         </section>
 
-        <GiftListBand />
+        {/* the product ticked in admin → Products (or the free gift list) */}
+        <Suspense fallback={null}>
+          <SpotlightBox />
+        </Suspense>
 
         {/* Checked & worth it */}
         <Suspense fallback={null}>

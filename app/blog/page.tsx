@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import CategoryArt from "@/components/CategoryArt";
 import PostCard from "@/components/PostCard";
+import { ProductMini } from "@/components/ProductSpotlight";
+import { getSpotlightProduct, type Product } from "@/lib/products";
 import { FREE_GIFT_LIST_URL } from "@/lib/shops";
 import { SOCIAL } from "@/lib/site";
 import {
@@ -37,7 +39,7 @@ async function PostList({ searchParams }: Props) {
   // Only accept our 3 real categories. Anything else = show all posts.
   const active: Category | undefined = isCategory(category) ? category : undefined;
   const search = q?.trim().slice(0, 80) || undefined;
-  const posts = await getPublishedPosts(active, 50, search);
+  const [posts, product] = await Promise.all([getPublishedPosts(active, 50, search), getSpotlightProduct()]);
 
   const tabs = [
     { value: undefined, label: "All" },
@@ -124,7 +126,7 @@ async function PostList({ searchParams }: Props) {
             ))}
           </div>
         )}
-        <Sidebar />
+        <Sidebar product={product} />
       </div>
     </>
   );
@@ -155,7 +157,7 @@ function LeadStory({ post }: { post: Post }) {
   );
 }
 
-function Sidebar() {
+function Sidebar({ product }: { product: Product | null }) {
   return (
     <aside className="grid gap-4">
       <div data-reveal className="rounded-3xl bg-wall p-6 grid gap-2 justify-items-center text-center">
@@ -167,6 +169,10 @@ function Sidebar() {
         </Link>
       </div>
 
+      {product ? (
+        // the product ticked in admin → Products
+        <div data-reveal><ProductMini product={product} /></div>
+      ) : (
       <div data-reveal className="rounded-3xl bg-mustard-soft p-6 grid gap-3">
         <p className="text-xs font-semibold uppercase tracking-wider">Free printable</p>
         <h2 className="text-xl font-extrabold">Christmas Gift List</h2>
@@ -180,6 +186,7 @@ function Sidebar() {
           Send it to me<span className="sr-only"> (opens in a new tab)</span>
         </a>
       </div>
+      )}
 
       {SOCIAL.pinterest && (
         <a

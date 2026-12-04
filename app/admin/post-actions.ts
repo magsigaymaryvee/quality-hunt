@@ -32,7 +32,7 @@ const PostSchema = z.object({
   sources: z.string().trim().max(5000, "That's a lot of sources. Keep the list under 5,000 characters."),
 });
 
-const FIELDS = ["title", "slug", "category", "summary", "body", "status", "publish_at", "image_url", "sources"];
+const FIELDS = ["title", "slug", "category", "summary", "body", "status", "publish_at", "image_url", "sources", "product_id"];
 
 export async function savePost(prev: PostFormState, formData: FormData): Promise<PostFormState> {
   await requireAdmin(); // only you
@@ -97,6 +97,9 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
     else publishAt = date.toISOString();
   }
 
+  // The post's own product for the yellow box (empty = the site-wide one)
+  const productId = Number(raw.product_id) || null;
+
   const id = Number(formData.get("id")) || null; // empty = a new post
   const planId = Number(formData.get("plan_id")) || null; // started from "This month" → linked to that plan entry
   const db = sql();
@@ -105,6 +108,11 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
   if (slug) {
     const taken = await db`select id from posts where slug = ${slug} and id <> ${id ?? 0} limit 1`;
     if (taken.length > 0) errors.slug = "Another post already uses this link name. Change it a little.";
+  }
+
+  if (productId) {
+    const found = await db`select id from shop_products where id = ${productId}`.catch(() => []);
+    if (found.length === 0) errors.product_id = "That product is gone. Pick another one.";
   }
 
   if (!parsed.success || Object.keys(errors).length > 0) {
@@ -117,12 +125,12 @@ export async function savePost(prev: PostFormState, formData: FormData): Promise
     await db`
       update posts set title = ${post.title}, slug = ${slug}, category = ${post.category},
         summary = ${post.summary}, body = ${post.body}, status = ${post.status},
-        publish_at = ${publishAt}, image_url = ${post.image_url || null}, sources = ${post.sources}, updated_at = now()
+        publish_at = ${publishAt}, image_url = ${post.image_url || null}, sources = ${post.sources}, product_id = ${productId}, updated_at = now()
       where id = ${postId}`;
   } else {
     const rows = await db`
-      insert into posts (title, slug, category, summary, body, status, publish_at, image_url, sources)
-      values (${post.title}, ${slug}, ${post.category}, ${post.summary}, ${post.body}, ${post.status}, ${publishAt}, ${post.image_url || null}, ${post.sources})
+      insert into posts (title, slug, category, summary, body, status, publish_at, image_url, sources, product_id)
+      values (${post.title}, ${slug}, ${post.category}, ${post.summary}, ${post.body}, ${post.status}, ${publishAt}, ${post.image_url || null}, ${post.sources}, ${productId})
       returning id`;
     postId = rows[0].id as number;
   }

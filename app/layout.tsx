@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
 import Header from "@/components/Header";
+import HeaderLoader from "@/components/HeaderLoader";
 import Footer from "@/components/Footer";
 import Entrance, { entranceScript } from "@/components/Entrance";
 import Reveal from "@/components/Reveal";
@@ -36,7 +38,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen flex flex-col">
         <Entrance />
         <Reveal />
-        <Header/>
+        {/* the navbar button comes from admin → Products & links; it appears once that has loaded */}
+        <Suspense fallback={<Header button={null} />}>
+          <HeaderLoader />
+        </Suspense>
         <main className="flex-1">{children}</main>
         <Footer/>
       </body>

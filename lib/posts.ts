@@ -19,6 +19,7 @@ export type Post = {
   updated_at: string | Date;
   image_url?: string | null; // cover picture (optional)
   sources?: string; // one per line, "Name | https://link" (lib/sources.ts)
+  product_id?: number | null; // its own product for the yellow box (empty = the site-wide one)
 };
 
 export type Item = {

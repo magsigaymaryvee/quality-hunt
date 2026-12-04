@@ -16,6 +16,7 @@ export type AdminPost = {
   image_url: string | null;
   sources: string; // one per line, "Name | https://link" (lib/sources.ts)
   item_ids: number[]; // the finds shown in this post, in order
+  product_id?: number | null; // its own product for the yellow box (empty = the site-wide one)
 };
 
 export async function listPosts(): Promise<AdminPost[]> {
@@ -37,6 +38,17 @@ export async function getAdminPost(id: number): Promise<AdminPost | null> {
 }
 
 // Every item, so you can tick which ones go in a post
+// The products and affiliate links a post can pick for its yellow box (empty before db/week-24.sql)
+export type ProductChoice = { id: number; name: string; status: string; shop: string; store_name: string | null; spotlight: boolean };
+export async function listProductChoices(): Promise<ProductChoice[]> {
+  try {
+    const rows = await sql()`select id, name, status, shop, store_name, spotlight from shop_products order by position, id desc`;
+    return rows as ProductChoice[];
+  } catch {
+    return [];
+  }
+}
+
 export async function listItemChoices(): Promise<{ id: number; name: string; status: string }[]> {
   const db = sql();
   const rows = await db`select id, name, status from items order by name`;
