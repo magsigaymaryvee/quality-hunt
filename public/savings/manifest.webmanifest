@@ -1,0 +1,17 @@
+{
+  "name": "Savings Challenge · Quality Hunt",
+  "short_name": "Savings",
+  "description": "Tap-to-track savings challenges: 52-Week, Reverse, 100 Envelope and Micro-Challenges. Your progress stays on your phone.",
+  "id": "index.html",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F1F3F0",
+  "theme_color": "#F1F3F0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

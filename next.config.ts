@@ -37,6 +37,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The Savings Challenge app is plain files in public/savings/; send its short link to its page
+  async redirects() {
+    // ("/savings/" first loses its slash through the site's usual rule, then lands here)
+    return [{ source: "/savings", destination: "/savings/index.html", permanent: false }];
+  },
   async headers() {
     return [
       // Every page and file, except uploaded drawings: that route sends its own, stricter rule
