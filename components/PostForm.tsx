@@ -4,6 +4,9 @@ import { useActionState, useState } from "react";
 import { savePost, type PostFormState } from "@/app/admin/post-actions";
 import type { AdminPost } from "@/lib/admin-posts";
 import ImageUrlField from "@/components/ImageUrlField";
+import RichText from "@/components/RichText";
+import EyeIcon from "@/components/admin/EyeIcon";
+import { fixPost } from "@/lib/post-fixer";
 import PhotoInsertButton from "@/components/PhotoInsertButton";
 import { CATEGORY_LABELS } from "@/lib/categories";
 import { CopyCheckButton, DraftAgent } from "@/components/DraftAgent";
@@ -66,12 +69,34 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
   const [order, setOrder] = useState<number[]>(picked); // ticked items, in the order you ticked them
   // The post text and sources boxes stay "uncontrolled" (the photo button types into them),
   // so the live source check reads them whenever anything in the form changes.
-  const [text, setText] = useState({ body: v.body ?? "", sources: v.sources ?? "" });
+  const [text, setText] = useState({ body: v.body ?? "", sources: v.sources ?? "", title: v.title ?? "", summary: v.summary ?? "" });
+  const [showLive, setShowLive] = useState(false);
+  // "Fix my text": what it changed, and what was there before (for Undo)
+  const [fixed, setFixed] = useState<{ changes: string[]; before: { body: string; sources: string } } | null>(null);
   const readBoxes = () => {
-    const body = (document.getElementById("body") as HTMLTextAreaElement | null)?.value ?? "";
-    const sources = (document.getElementById("sources") as HTMLTextAreaElement | null)?.value ?? "";
-    setText({ body, sources });
+    const box = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? "";
+    setText({ body: box("body"), sources: box("sources"), title: box("title"), summary: box("summary") });
   };
+
+  // Tidy pasted notes and links into the post format (lib/post-fixer.ts). Your words aren't changed.
+  function fixText() {
+    const body = document.getElementById("body") as HTMLTextAreaElement;
+    const sources = document.getElementById("sources") as HTMLTextAreaElement;
+    if (!body.value.trim()) { setFixed({ changes: ["Paste your notes and links into the Post text box first."], before: { body: "", sources: sources.value } }); return; }
+    const before = { body: body.value, sources: sources.value };
+    const result = fixPost(body.value, sources.value);
+    body.value = result.body;
+    sources.value = result.sources;
+    readBoxes();
+    setFixed({ changes: result.changes.length ? result.changes : ["Nothing needed fixing."], before });
+  }
+  function undoFix() {
+    if (!fixed) return;
+    (document.getElementById("body") as HTMLTextAreaElement).value = fixed.before.body;
+    (document.getElementById("sources") as HTMLTextAreaElement).value = fixed.before.sources;
+    readBoxes();
+    setFixed(null);
+  }
 
   function toggle(id: number) {
     setOrder((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
@@ -127,6 +152,7 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
 
       <Field label="Post text" name="body" error={e.body}>
         <div className="grid gap-1 rounded-xl bg-wall p-3 text-xs leading-relaxed" id="body-help">
+          <p><b>Fix my text:</b> paste your notes with their links (and a &ldquo;Sources:&rdquo; list if you have one), then click it. Links become source numbers like [1] and go into the Sources box, YouTube and picture links become a video or photo, and headings and bullets are tidied. Your words stay the same. You can undo it.</p>
           <p><b>A blank line</b> starts a new paragraph.</p>
           <p><b>## My subheading</b> on its own line makes a subheading.</p>
           <p><b>[words to click](https://link)</b> makes a link. Use <b>/blog/post-name</b> for your own posts.</p>
@@ -140,9 +166,30 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
             className="min-h-11 rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold hover:bg-ink hover:text-white transition-colors">
             📝 Use the post template
           </button>
+          <button type="button" onClick={fixText}
+            className="min-h-11 rounded-full bg-eucalyptus px-5 text-sm font-semibold text-white hover:bg-ink transition-colors">
+            Fix my text
+          </button>
           <PhotoInsertButton textareaId="body" />
+          <button type="button" onClick={() => { readBoxes(); setShowLive((x) => !x); }} aria-expanded={showLive} aria-controls="live-preview"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold hover:bg-ink hover:text-white transition-colors">
+            <EyeIcon /> {showLive ? "Hide live preview" : "Live preview"}
+          </button>
         </div>
         <textarea id="body" name="body" defaultValue={v.body} rows={14} aria-describedby="body-help" className={`${inputClass} py-3 font-mono text-sm`} />
+        {fixed && (
+          <div aria-live="polite" className="grid gap-2 rounded-2xl bg-wall p-4 text-sm">
+            <p className="font-semibold">Fixed. Check the Post text and Sources boxes, then Save:</p>
+            <ul className="grid list-disc gap-1 pl-5">
+              {fixed.changes.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={undoFix} className="font-semibold underline underline-offset-4 hover:text-brick-text">Undo the fix</button>
+              <button type="button" onClick={() => setFixed(null)} className="underline underline-offset-4">Close</button>
+            </div>
+          </div>
+        )}
+        {showLive && <LivePreview title={text.title} summary={text.summary} body={text.body} />}
       </Field>
 
       <Field label="Sources (one per line, in the order of their numbers)" name="sources" error={e.sources}>
@@ -213,6 +260,23 @@ function Body({ v, e, picked, items, message, formAction, pending, postId, check
         {pending ? "Saving…" : "Save post"}
       </button>
     </form>
+  );
+}
+
+// The post text as readers will see it, updated as you type (nothing is saved or published).
+// Finds, sources and "Keep reading" show on the full Preview page after you save.
+function LivePreview({ title, summary, body }: { title: string; summary: string; body: string }) {
+  return (
+    <section id="live-preview" aria-label="Live preview" className="grid gap-4 rounded-2xl border-[1.5px] border-dashed border-eucalyptus bg-background p-5">
+      <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-eucalyptus">
+        <EyeIcon /> Live preview · updates as you type · not saved yet
+      </p>
+      {title.trim() && <h2 className="text-[28px] font-extrabold leading-[1.1]">{title}</h2>}
+      {summary.trim() && <p className="text-lg leading-relaxed">{summary}</p>}
+      <div className="grid gap-4 leading-relaxed">
+        {body.trim() ? <RichText body={body} /> : <p className="text-sm text-ink/60">Start typing the post text above to see it here.</p>}
+      </div>
+    </section>
   );
 }
 
